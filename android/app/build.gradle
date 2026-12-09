@@ -7,15 +7,18 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// versão definida pelo GitHub Actions (número da execução); localmente fica 1
+def appVersionCode = Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
+def appVersionName = System.getenv("VERSION_NAME") ?: "1.1.0"
+
 android {
     namespace = "io.github.capilinux.caderneta"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "io.github.capilinux.caderneta"
         minSdkVersion rootProject.ext.minSdkVersion
-        // versão definida pelo GitHub Actions (número da execução); localmente fica 1
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("VERSION_NAME") ?: "1.1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
