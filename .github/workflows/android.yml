@@ -32,6 +32,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Início
+        run: echo "Execução ${{ github.run_number }} iniciada"
+
       - name: Chave de assinatura
         id: ks
         env:
@@ -39,7 +42,11 @@ jobs:
         run: |
           if [ -z "$KS" ]; then
             echo "::warning::Faltam os segredos ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD. O APK não foi gerado."
-            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            cd "$RUNNER_TEMP" && mkdir logrepo && cd logrepo && git init -q && git checkout -q -b build-logs
+            echo "Execução ${{ github.run_number }}: segredos ausentes (ANDROID_KEYSTORE_B64 vazio). Senha presente: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}" > build.log
+            git add build.log && git -c user.name=ci -c user.email=ci@local commit -qm "sem segredos" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-logs
+            exit 0
           fi
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
