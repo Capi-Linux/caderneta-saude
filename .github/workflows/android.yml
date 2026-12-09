@@ -17,8 +17,6 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      LOG: ${{ runner.temp }}/build.log
     steps:
       - uses: actions/checkout@v4
 
@@ -56,9 +54,9 @@ jobs:
         if: steps.ks.outputs.ok == 'true'
         run: |
           set -o pipefail
-          npm ci 2>&1 | tee -a "$LOG"
-          npm run build 2>&1 | tee -a "$LOG"
-          npx cap sync android 2>&1 | tee -a "$LOG"
+          npm ci 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          npm run build 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          npx cap sync android 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Compilar APK
         if: steps.ks.outputs.ok == 'true'
@@ -69,7 +67,7 @@ jobs:
         run: |
           set -o pipefail
           cd android && chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build.log"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Caderneta-de-saude.apk"
 
       - name: Publicar versão
@@ -89,6 +87,6 @@ jobs:
         if: failure()
         run: |
           cd "$RUNNER_TEMP" && mkdir logrepo && cd logrepo && git init -q && git checkout -q -b build-logs
-          tail -c 200000 "$LOG" > build.log 2>/dev/null || echo "sem log" > build.log
+          tail -c 200000 "$RUNNER_TEMP/build.log" > build.log 2>/dev/null || echo "sem log" > build.log
           git add build.log && git -c user.name=ci -c user.email=ci@local commit -qm "log da execução ${{ github.run_number }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-logs
