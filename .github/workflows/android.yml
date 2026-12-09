@@ -1,4 +1,5 @@
 name: App Android
+# Compila o APK assinado e publica em Releases a cada mudança no app.
 
 on:
   push:
