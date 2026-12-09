@@ -44,7 +44,8 @@ export async function hordeModels() {
 export async function hordeUser() { const key = await getSecret('hordeKey') || HORDE_ANON; const r = await fetch(`${HORDE}/find_user`, { headers: { apikey: key, 'Client-Agent': AGENT } }); if (!r.ok) throw new Error(r.status === 404 ? 'Chave da AI Horde não encontrada.' : 'Erro ' + r.status); return r.json(); }
 async function horde(prompt, { max = 400, ctx = 4096, onWait, signal } = {}) {
   const key = await getSecret('hordeKey') || HORDE_ANON, model = getCfg('hordeModel', '');
-  const body = { prompt, params: { max_length: max, max_context_length: ctx, temperature: 0.2, rep_pen: 1.08, top_p: 0.9, n: 1 }, ...(model ? { models: [model] } : {}) };
+  const models = model ? [model] : await bestModels();
+  const body = { prompt, params: { max_length: max, max_context_length: ctx, temperature: 0.2, rep_pen: 1.08, top_p: 0.9, n: 1 }, ...(models.length ? { models } : {}) };
   const r = await fetch(`${HORDE}/generate/text/async`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, 'Client-Agent': AGENT }, body: JSON.stringify(body), signal });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.id) throw new Error('AI Horde: ' + (j.message || 'erro ' + r.status));
@@ -60,6 +61,15 @@ async function horde(prompt, { max = 400, ctx = 4096, onWait, signal } = {}) {
   fetch(`${HORDE}/generate/text/status/${j.id}`, { method: 'DELETE', headers: { 'Client-Agent': AGENT } }).catch(() => { });
   throw new Error('AI Horde: demorou demais (fila cheia). Tente mais tarde.');
 }
+/* No modo automático, evita modelos minúsculos (ruins para extrair dados): prefere os de 8 bilhões de parâmetros ou mais. */
+let best = null, bestAt = 0;
+async function bestModels() {
+  if (best && Date.now() - bestAt < 10 * 60e3) return best;
+  try { const ms = await hordeModels(), size = n => { const m = String(n).match(/(\d+(?:\.\d+)?)\s*[bB](?![a-z])/); return m ? +m[1] : 0; };
+    best = ms.filter(m => size(m.name) >= 8 && size(m.name) <= 200).slice(0, 8).map(m => m.name); bestAt = Date.now(); } catch { best = []; }
+  return best;
+}
+export const sizeOf = n => { const m = String(n).match(/(\d+(?:\.\d+)?)\s*[bB](?![a-z])/); return m ? +m[1] : 0; };
 const instr = (task, input) => `### Instruction:\n${task}\n\n${input ? '### Input:\n' + input + '\n\n' : ''}### Response:\n`;
 
 /* ---------- utilidades ---------- */
@@ -67,7 +77,10 @@ function json(text) {
   const t = String(text).replace(/```json|```/g, ''); const a = t.indexOf('['), o = t.indexOf('{');
   if (a < 0 && o < 0) throw new Error('A IA não devolveu dados legíveis.');
   const s = (a >= 0 && (o < 0 || a < o)) ? t.slice(a, t.lastIndexOf(']') + 1) : t.slice(o, t.lastIndexOf('}') + 1);
-  try { return JSON.parse(s); } catch { throw new Error('A IA devolveu dados incompletos. Tente de novo.'); }
+  try { return JSON.parse(s); } catch { }
+  // resposta cortada: aproveita cada objeto completo de um array
+  if (a >= 0 && (o < 0 || a < o)) { const objs = (t.slice(a).match(/\{[^{}]*\}/g) || []).map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean); if (objs.length) return objs; }
+  throw new Error('A IA devolveu dados incompletos. Tente de novo.');
 }
 const REDACT = /(Paciente|Nome|CPF|RG\b|Solicitante|Pedido|Conv[êe]nio|Endere[çc]o|Telefone|Celular|Prontu[áa]rio|E-?mail|Cart[ãa]o)/i;
 async function filesText(files) {
@@ -90,7 +103,7 @@ const LAB_TASK = 'Extraia todos os resultados de exames laboratoriais, inclusive
 export async function readLab(files, onWait) {
   const p = (await hasAnthropic()) ? 'anthropic' : hordeOn() ? 'horde' : null; if (!p) throw NOKEY();
   if (p === 'anthropic') return json(await claude([...await blocks(files), { type: 'text', text: 'Laudo de exames laboratoriais. ' + LAB_TASK }], { system: SYS, max: 6000 }));
-  const out = []; for (const c of chunks(await filesText(files))) { try { const r = json(await horde(instr(LAB_TASK, c), { max: 512, onWait })); if (Array.isArray(r)) out.push(...r); } catch (e) { if (!out.length) throw e; } } return out;
+  const out = []; for (const c of chunks(await filesText(files), 1800)) { try { const r = json(await horde(instr(LAB_TASK, c), { max: 512, onWait })); if (Array.isArray(r)) out.push(...r); } catch (e) { if (!out.length) throw e; } } return out;
 }
 const BIO_TASK = 'Relatório de bioimpedância (InBody, Tanita, Omron ou similar). Responda somente {"data":"AAAA-MM-DD"|null,"aparelho":string|null,"peso":n,"imc":n,"gordura":n (% de gordura),"massaGorda":n (kg),"musculo":n (massa muscular esquelética kg),"massaMagra":n (kg),"agua":n,"aguaUn":"kg"|"%","visceral":n,"tmb":n (kcal),"idadeMet":n,"proteina":n,"minerais":n,"rcq":n,"obs":string|null}, com null no que não existir.';
 export async function readBio(files, onWait) {
