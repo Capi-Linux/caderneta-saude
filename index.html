@@ -12,10 +12,11 @@
 <style>
 /* VOICE: clínico e calmo. IDEA: caderneta de acompanhamento ambulatorial. COLOUR: papel, azul petróleo, coral para alertas. TYPE: fonte do sistema. LAYOUT: abas no computador, barra inferior no celular. */
 :root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1416);--card:light-dark(#fff,#172024);--ink:light-dark(#15202a,#e6ecef);--mut:light-dark(#596570,#9aa7b0);--line:light-dark(#dde1de,#283338);--pri:light-dark(#0b5d6e,#4fb3c6);--pri2:light-dark(#e2eff1,#16323a);--on:light-dark(#fff,#08191d);--acc:light-dark(#cf4427,#ff7a5c);--acc2:light-dark(#fbe8e3,#3a211b);--ok:light-dark(#1d7a4b,#5cc98f);--ok2:light-dark(#e2f3e9,#16301f);--warn:light-dark(#9a5c00,#f0b450);--warn2:light-dark(#fbf0db,#33280f);--fs:16px}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root[data-font=g]{--fs:18.5px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root[data-font=g]{--fs:18px}:root[data-font=p]{--fs:14.5px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{font-size:var(--fs);-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+:root{--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sal:var(--safe-area-inset-left,env(safe-area-inset-left,0px));--sar:var(--safe-area-inset-right,env(safe-area-inset-right,0px))}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;}
 h1,h2,h3{line-height:1.12;margin:0;text-wrap:balance;font-weight:650}h1{font-size:clamp(1.6rem,3.4vw,2.2rem)}h2{font-size:1.15rem}h3{font-size:1rem}
 a{color:var(--pri)}p{margin:.4em 0}
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,14px)}
@@ -53,39 +54,48 @@ td.r,th.r{text-align:right}
 .stack-sm>*+*{margin-top:16px}
 .list>div{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.list>div:last-child{border:0}
 .grow{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:10px 6px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:550;text-align:center;line-height:1.15}
+.tile svg.ic{width:28px;height:28px;color:var(--pri)}
+.tile.hi{background:var(--pri);border-color:var(--pri);color:var(--on)}.tile.hi svg.ic{color:var(--on)}
+.tile small{font-weight:400;color:var(--mut);font-size:.72rem}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips button{flex:none;min-height:38px;border-radius:99px;font-size:.85rem}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:.8rem}.stack td:empty{display:none}}
+@media(max-width:600px){.dsk{display:none!important}#helloSub{font-size:.9rem}.wrap{padding:0 12px}.pill{white-space:normal;text-align:center;line-height:1.25}th,td{padding:9px 5px}td{overflow-wrap:anywhere}.card,.grid2>*,.kpis>*{min-width:0}.card{padding:14px;border-radius:14px}h1{font-size:1.45rem}.vhead{margin:2px 0 12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpi .v{font-size:1.45rem}.grid2{gap:12px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.tile{min-height:76px;font-size:.74rem;padding:8px 4px;border-radius:14px}.tile svg.ic{width:26px;height:26px}.fig{min-height:210px}button,.lbtn{font-size:.9rem;padding:0 12px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:.8rem}.stack td:empty{display:none}}
 @media print{header,nav,.noprint,#toast{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #ccc;break-inside:avoid}section[data-v]{display:none!important}section[data-v=relatorio]{display:block!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{background:var(--pri);color:var(--on);padding-top:env(safe-area-inset-top)}
-header .wrap{display:flex;align-items:center;gap:12px;min-height:58px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:1.1rem}
-#hstat{margin-inline-start:auto;font-size:.8rem;opacity:.9;text-align:end}
-#hlock{color:inherit;background:transparent;border-color:color-mix(in srgb,currentColor 40%,transparent);min-height:38px;padding:0 10px}
+header{background:var(--pri);color:var(--on);padding-top:var(--sat)}
+header .wrap{display:flex;align-items:center;gap:8px;min-height:54px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:1.1rem;color:inherit;text-decoration:none;white-space:nowrap;margin-inline-end:auto}
+.sbar{position:fixed;top:0;left:0;right:0;height:var(--sat);background:var(--pri);z-index:40}
+.hbtn{color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 35%,transparent);min-height:38px;padding:0 10px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;font-size:.8rem;text-decoration:none}
+.hbtn.warn{background:color-mix(in srgb,var(--acc) 85%,transparent);border-color:transparent}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:600px){.lfull,.hl{display:none}#hstatT{display:none}}
 nav.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 nav.top .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 nav.top a{flex:none;padding:13px 12px;color:var(--mut);text-decoration:none;font-weight:550;border-bottom:3px solid transparent;font-size:.95rem}
 nav.top a[aria-current=page]{color:var(--pri);border-color:var(--pri)}
 nav.bot{display:none}
-main.wrap{padding-top:20px;padding-bottom:90px}
+main.wrap{overflow-x:clip;padding-top:20px;padding-bottom:90px}
 section[data-v]{display:none}section[data-v].on{display:block}
 @media(max-width:760px){nav.top{display:none}
- nav.bot{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset-inline:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+ nav.bot{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset-inline:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding-bottom:var(--sab)}
  nav.bot a,nav.bot button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 9px;font-size:.72rem;color:var(--mut);text-decoration:none;border:0;background:none;border-radius:0;min-height:58px}
- nav.bot svg{width:24px;height:24px}nav.bot [aria-current=page]{color:var(--pri);font-weight:650}
- main.wrap{padding-bottom:110px}html{scroll-padding-bottom:96px}}
-#toast{position:fixed;inset-inline:0;bottom:calc(76px + env(safe-area-inset-bottom));margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;display:flex;gap:12px;align-items:center;z-index:30;opacity:0;pointer-events:none;transform:translateY(10px);transition:.2s}
+ nav.bot svg.ic{width:24px;height:24px}nav.bot [aria-current=page]{color:var(--pri);font-weight:650}
+ main.wrap{padding-bottom:calc(88px + var(--sab))}html{scroll-padding-bottom:96px}}
+#toast{position:fixed;inset-inline:0;bottom:calc(76px + var(--sab));margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;display:flex;gap:12px;align-items:center;z-index:30;opacity:0;pointer-events:none;transform:translateY(10px);transition:.2s}
 #toast.on{opacity:1;pointer-events:auto;transform:none}#toast button{min-height:34px;background:transparent;color:inherit;border-color:currentColor}
 dialog#sheet{border:0;padding:0;border-radius:20px;background:var(--card);color:var(--ink);width:min(640px,94vw);max-height:88vh}
 dialog#sheet.wide{width:min(980px,96vw)}
 dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
 #sheet .sh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
 #sheetB{padding:18px;overflow:auto;max-height:calc(88vh - 64px)}
-@media(max-width:600px){dialog#sheet{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:92vh}#sheetB{max-height:calc(92vh - 64px);padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
+@media(max-width:600px){dialog#sheet{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:92vh}#sheetB{max-height:calc(92vh - 64px);padding-bottom:calc(18px + var(--sab))}}
 #lock{min-height:100vh;display:grid;place-items:center;padding:20px}
 #lock .card{width:min(420px,100%);padding:28px}
 </style>
@@ -100,10 +110,32 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
   <button class="link" id="lockWipe" style="margin-top:8px;color:var(--acc)">Esqueci a senha: apagar este aparelho</button>
 </div></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-pa" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+<symbol id="i-peso" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2"/></symbol>
+<symbol id="i-gli" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol>
+<symbol id="i-hab" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 2 3-1M11 15l-1-4"/></symbol>
+<symbol id="i-ex" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></symbol>
+<symbol id="i-med" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.5 8.5l5 7"/></symbol>
+<symbol id="i-bio" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M7 21l1-8-3-3 4-2h6l4 2-3 3 1 8M12 8v13"/></symbol>
+<symbol id="i-plano" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18 9l-4.2 1.3L12 15l-1.8-4.7L6 9l4.2-1.3zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></symbol>
+<symbol id="i-rel" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+<symbol id="i-cfg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></symbol>
+</defs></svg>
+<div class="sbar" aria-hidden="true"></div>
 <div id="app">
 <header><div class="wrap">
-  <div class="logo"><img src="icons/icon-192.png" width="32" height="32" alt="" style="border-radius:8px">Caderneta de saúde</div>
-  <span id="hstat"></span><button id="hlock" hidden aria-label="Bloquear">Bloquear</button>
+  <a class="logo" href="#painel"><img src="icons/icon-192.png" width="30" height="30" alt="" style="border-radius:8px"><span class="lt">Caderneta<span class="lfull"> de saúde</span></span></a>
+  <a id="hstat" href="#config" class="hbtn" title="Cópia de segurança"><svg class="ic"><use href="#i-cloud"/></svg><span id="hstatT"></span></a>
+  <button id="hlock" class="hbtn" hidden aria-label="Bloquear"><svg class="ic"><use href="#i-lock"/></svg><span class="hl">Bloquear</span></button>
 </div></header>
 <nav class="top" aria-label="Seções"><div class="wrap">
   <a href="#painel">Painel</a><a href="#registrar">Registrar</a><a href="#historico">Histórico</a><a href="#exames">Exames</a><a href="#bio">Bioimpedância</a><a href="#remedios">Remédios</a><a href="#plano">Plano e escores</a><a href="#assistente">Assistente</a><a href="#relatorio">Relatório</a><a href="#perfil">Perfil</a><a href="#config">Configurações</a>
@@ -113,8 +145,9 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
 
 <section data-v="painel">
   <div class="vhead"><div><h1 id="hello">Seu painel</h1><p class="mut" id="helloSub">Médias dos últimos 7 dias e tendências dos últimos 90.</p></div>
-  <div class="acts" style="margin:0"><a class="lbtn btn" href="#registrar-pa">Medir pressão</a><a class="lbtn" href="#registrar-medidas">Pesar</a></div></div>
+  <div class="acts dsk" style="margin:0"><a class="lbtn btn" href="#registrar-pa">Medir pressão</a><a class="lbtn" href="#registrar-medidas">Pesar</a></div></div>
   <div class="stack-sm">
+    <div class="tiles" id="quick"></div>
     <div id="alerts" class="f" style="gap:10px"></div>
     <div class="kpis" id="kpis"></div>
     <div class="card" id="dosesCard"><div class="chead"><h2>Doses de hoje</h2><a href="#remedios" class="small">Ver remédios</a></div><div id="dosesHoje"></div></div>
@@ -246,6 +279,7 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
   <div class="vhead"><div><h1>Plano e escores</h1><p class="mut">Seu plano de 12 semanas e os escores de risco usados pelos médicos.</p></div></div>
   <div class="stack-sm">
     <div class="card" id="planoCard"></div>
+    <div class="card" id="prevCard"></div>
     <div class="grid2"><div class="card" id="findCard"></div><div class="card" id="stopCard"></div></div>
   </div>
 </section>
@@ -296,6 +330,7 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
 
 <section data-v="config">
   <div class="vhead"><h1>Configurações</h1></div>
+  <div class="chips" style="margin-bottom:14px"><button data-go="remCard">Lembretes</button><button data-go="cfgBk">Cópia de segurança</button><button data-go="cfgPw">Senha</button><button data-go="cfgAi">Inteligência artificial</button><button data-go="cfgLook">Aparência</button><button data-go="cfgSt">Armazenamento</button><button data-go="cfgAbout">Sobre</button></div>
   <div class="grid2">
     <div class="card f" id="cfgInstall" hidden><h2>Instalar o aplicativo</h2><p class="hint">Instale para abrir pelo ícone, em tela cheia e sem internet.</p><div><button class="btn" id="installBtn">Instalar</button></div></div>
     <div class="card f" id="remCard"><h2>Lembretes e notificações</h2>
@@ -311,19 +346,19 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
         <div id="remMsg" class="small" aria-live="polite"></div>
         <details><summary style="cursor:pointer;min-height:36px">Diagnóstico das notificações</summary><pre id="remDiag" style="white-space:pre-wrap;font-size:12px;background:var(--pri2);padding:10px;border-radius:10px;max-height:260px;overflow:auto"></pre><button id="remDiagCopy">Copiar diagnóstico</button></details>
       </div></div>
-    <div class="card f"><h2>Cópia de segurança e sincronização</h2>
+    <div class="card f" id="cfgBk"><h2>Cópia de segurança e sincronização</h2>
       <p class="hint">Um arquivo .zip com todos os registros, fotos e PDFs. Para sincronizar celular e computador: exporte em um, abra no outro com "Importar". A importação mescla: nada é duplicado e fica a versão mais recente de cada registro.</p>
       <p class="small" id="bkInfo"></p>
       <div class="acts" style="margin:0"><button class="btn" id="bkShare">Exportar e compartilhar</button><button id="bkSave">Salvar arquivo</button><label class="lbtn" style="margin:0"><input type="file" id="bkIn" accept=".zip,.json,application/zip,application/json" hidden>Importar cópia</label></div>
       <div><label for="bkDays">Lembrar de fazer cópia a cada</label><select id="bkDays"><option value="3">3 dias</option><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="0">Não lembrar</option></select></div>
       <div id="bkMsg" class="small" aria-live="polite"></div></div>
-    <div class="card f"><h2>Senha e bloqueio</h2><p class="hint" id="pwState"></p>
+    <div class="card f" id="cfgPw"><h2>Senha e bloqueio</h2><p class="hint" id="pwState"></p>
       <form class="f" id="pwF" style="gap:10px"><div id="pwCurW"><label for="pwCur">Senha atual</label><input id="pwCur" type="password" autocomplete="current-password"></div>
       <div class="row"><div><label for="pwN1">Nova senha</label><input id="pwN1" type="password" autocomplete="new-password"></div><div><label for="pwN2">Repita</label><input id="pwN2" type="password" autocomplete="new-password"></div></div>
       <p id="pwErr" class="small" style="color:var(--acc);margin:0;min-height:1.2em" role="alert"></p>
       <div class="acts" style="margin:0"><button class="btn" type="submit" id="pwGo">Definir senha</button><button type="button" id="pwDel">Remover senha</button></div></form>
       <div><label for="alMin">Bloquear automaticamente após</label><select id="alMin"><option value="5">5 minutos sem uso</option><option value="15">15 minutos</option><option value="60">1 hora</option><option value="0">Nunca</option></select></div></div>
-    <div class="card f"><h2>Inteligência artificial</h2>
+    <div class="card f" id="cfgAi"><h2>Inteligência artificial</h2>
       <p class="hint">Opcional. Lê fotos e laudos, receitas e bioimpedância, e faz a análise do Assistente. Sem IA, tudo funciona com digitação.</p>
       <div id="aiNow" class="small"></div>
       <details class="f"><summary style="cursor:pointer;font-weight:650;min-height:36px">Anthropic (Claude): lê fotos e PDFs</summary>
@@ -342,24 +377,24 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
       </details>
       <div id="aiPrefW"><label for="aiPrefer">Para textos e o Assistente, usar</label><select id="aiPrefer"><option value="anthropic">Anthropic (melhor qualidade)</option><option value="horde">AI Horde (gratuita)</option></select></div>
     </div>
-    <div class="card f"><h2>Aparência</h2>
+    <div class="card f" id="cfgLook"><h2>Aparência</h2>
       <div class="row"><div><label for="thm">Tema</label><select id="thm"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></div>
-      <div><label for="fnt">Tamanho do texto</label><select id="fnt"><option value="">Normal</option><option value="g">Grande</option></select></div></div></div>
-    <div class="card f"><h2>Armazenamento</h2><div id="stInfo" class="small"></div>
+      <div><label for="fnt">Tamanho do texto</label><select id="fnt"><option value="p">Compacto</option><option value="">Normal</option><option value="g">Grande</option></select></div></div></div>
+    <div class="card f" id="cfgSt"><h2>Armazenamento</h2><div id="stInfo" class="small"></div>
       <div class="acts" style="margin:0"><button id="stPersist">Proteger contra limpeza automática</button><button id="stClean">Limpar anexos sem uso</button></div></div>
     <div class="card f"><h2>Apagar dados</h2><p class="hint">Remove todos os registros e anexos deste aparelho. Faça uma cópia antes.</p><div><button class="danger" id="wipeBtn">Apagar tudo deste aparelho</button></div></div>
     <div class="card f" id="getApk"><h2>App para Android</h2><p class="hint">Versão instalável com lembretes de remédios, pressão e pesagem que tocam mesmo com o app fechado. Os dados deste navegador passam para o app pela cópia de segurança.</p><div><a class="lbtn btn" href="https://github.com/Capi-Linux/caderneta-saude/releases/latest/download/Caderneta-de-saude.apk">Baixar o app Android</a></div></div>
-    <div class="card f"><h2>Sobre</h2><div id="updInfo"></div><p class="small mut">Caderneta de saúde <span id="ver"></span>. Seus dados ficam apenas neste aparelho; o site só entrega o aplicativo. Classificações segundo a Diretriz Brasileira de Hipertensão 2025, a Sociedade Brasileira de Diabetes 2025 e critérios internacionais. Ferramenta de acompanhamento: não substitui consulta médica. Emergência: SAMU 192.</p></div>
+    <div class="card f" id="cfgAbout"><h2>Sobre</h2><div id="updInfo"></div><p class="small mut">Caderneta de saúde <span id="ver"></span>. Seus dados ficam apenas neste aparelho; o site só entrega o aplicativo. Classificações segundo a Diretriz Brasileira de Hipertensão 2025, a Sociedade Brasileira de Diabetes 2025 e critérios internacionais. Ferramenta de acompanhamento: não substitui consulta médica. Emergência: SAMU 192.</p></div>
   </div>
 </section>
 </main>
 
 <nav class="bot" aria-label="Navegação">
-  <a href="#painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Painel</a>
-  <a href="#registrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Registrar</a>
-  <a href="#exames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Exames</a>
-  <a href="#remedios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.5 8.5l5 7"/></svg>Remédios</a>
-  <button id="moreBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Mais</button>
+  <a href="#painel"><svg class="ic"><use href="#i-home"/></svg>Início</a>
+  <a href="#registrar"><svg class="ic"><use href="#i-plus"/></svg>Registrar</a>
+  <a href="#exames"><svg class="ic"><use href="#i-ex"/></svg>Exames</a>
+  <a href="#remedios"><svg class="ic"><use href="#i-med"/></svg>Remédios</a>
+  <button id="moreBtn" type="button"><svg class="ic"><use href="#i-grid"/></svg>Menu</button>
 </nav>
 </div>
 

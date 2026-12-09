@@ -3,9 +3,10 @@ import { $, $$, esc, pad, DAY, ymd, tsOf, nowLocal, fmtD, fmtDT, nf, dg, num, av
 import { parseLab, pdfLines, toNum, canon } from './parser.js';
 import * as AI from './ai.js';
 import * as N from './native.js';
+import { prevent, egfrCkdEpi, PREVENT_LIMITS } from './prevent.js';
 import { clsPA, clsGli, clsCint, clsIMC, clsGordura, clsVisceral, FINDRISC_Q, findrisc, STOPBANG_Q, stopbang } from './scores.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const KN = { pa: 'Pressão', peso: 'Medidas', glic: 'Glicose', hab: 'Hábitos', nota: 'Nota', exame: 'Exame', bio: 'Bioimpedância', med: 'Remédio' };
 const COND = ['Hipertensão', 'Pré-hipertensão', 'Diabetes tipo 2', 'Pré-diabetes', 'Resistência à insulina', 'Colesterol alto', 'HDL baixo', 'Triglicerídeos altos', 'Esteatose hepática', 'Apneia do sono', 'Doença cardíaca', 'AVC prévio', 'Doença renal', 'Hipotireoidismo', 'Gota / ácido úrico alto', 'Ansiedade ou depressão'];
 const FAM = ['Infarto ou AVC antes dos 55 anos', 'Hipertensão', 'Diabetes', 'Colesterol alto', 'Câncer de próstata', 'Câncer de intestino', 'Morte súbita'];
@@ -66,8 +67,10 @@ function route() {
   render(); scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-$('#moreBtn').onclick = () => { sheet('Mais', `<div class="list">${[['historico', 'Histórico'], ['bio', 'Bioimpedância'], ['plano', 'Plano e escores'], ['assistente', 'Assistente'], ['relatorio', 'Relatório para o médico'], ['perfil', 'Perfil'], ['config', 'Configurações e cópia de segurança']].map(([h, t]) => `<div><a href="#${h}" class="grow" style="font-size:1.05rem;padding:6px 0;text-decoration:none" data-close>${t}</a></div>`).join('')}</div>`); };
-document.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+const SECTIONS = [['registrar-pa', 'i-pa', 'Pressão', 'medir'], ['registrar-medidas', 'i-peso', 'Peso e medidas', 'pesar'], ['registrar-glic', 'i-gli', 'Glicose', 'registrar'], ['registrar-hab', 'i-hab', 'Hábitos', 'do dia'], ['exames', 'i-ex', 'Exames', 'laudos'], ['remedios', 'i-med', 'Remédios', 'doses'], ['bio', 'i-bio', 'Bioimpe­dância', 'composição'], ['plano', 'i-plano', 'Plano e escores', 'riscos'], ['assistente', 'i-ai', 'Assistente', 'análise'], ['relatorio', 'i-rel', 'Relatório', 'médico'], ['historico', 'i-hist', 'Histórico', 'registros'], ['perfil', 'i-perfil', 'Perfil', 'dados'], ['config', 'i-cfg', 'Configu­rações', 'backup']];
+const tile = ([h, ic, t, sub], hi) => `<a class="tile${hi ? ' hi' : ''}" href="#${h}" data-close><svg class="ic"><use href="#${ic}"/></svg><span>${t}</span></a>`;
+$('#moreBtn').onclick = () => { sheet('Menu', `<div class="tiles">${SECTIONS.map(x => tile(x)).join('')}</div>`); };
+document.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); const g = e.target.closest('[data-go]'); if (g) { const el = $('#' + g.dataset.go); if (el && !el.hidden) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 $('#sheetX').onclick = closeSheet;
 
 /* ---------------- render ---------------- */
@@ -75,11 +78,12 @@ let rq = 0;
 function render() { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { try { ({ painel: rPainel, historico: rHist, exames: rExames, bio: rBio, remedios: rMeds, plano: rPlano, assistente: rAssist, relatorio: rReport, perfil: rPerfil, config: rConfig, registrar: () => { } })[view](); rHeader(); } catch (e) { console.error(e); } }); }
 DB.S.listeners.add(render);
 addEventListener('resize', () => { clearTimeout(render.rz); render.rz = setTimeout(render, 150); });
-function rHeader() { const p = DB.hasPassword(); $('#hlock').hidden = !p; const lb = DB.getCfg('lastBackup'); $('#hstat').textContent = lb ? 'Última cópia: ' + fmtD(lb) : 'Sem cópia de segurança'; }
+function rHeader() { const p = DB.hasPassword(); $('#hlock').hidden = !p; const lb = DB.getCfg('lastBackup'), days = +DB.getCfg('bkDays', 7), late = !lb || (days && Date.now() - lb > days * DAY); $('#hstatT').textContent = lb ? 'Cópia: ' + fmtD(lb) : 'Sem cópia'; $('#hstat').classList.toggle('warn', !!late && DB.list().length > 3); $('#hstat').title = lb ? 'Última cópia de segurança: ' + fmtDT(lb) : 'Nenhuma cópia de segurança'; }
 
 function rPainel() {
   const p = P(), a = age();
   $('#hello').textContent = p.nome ? `Olá, ${p.nome}` : 'Seu painel';
+  if (!$('#quick').children.length) $('#quick').innerHTML = SECTIONS.slice(0, 12).map((x, i) => tile(x, i === 0)).join('');
   const pa7 = since(of('pa'), 7), s7 = avg(pa7.map(r => r.s)), d7 = avg(pa7.map(r => r.d)), pa = of('pa')[0];
   const pw = bodyLast('peso'), pc = bodyLast('cintura'), pg = bodyLast('gordura'), g = of('glic').find(r => r.mom === 'jejum'), o = indicators();
   const prevW = [...DB.list('peso'), ...DB.list('bio')].filter(r => r.peso != null && pw && r.t <= pw.t - 25 * DAY).sort((x, y) => y.t - x.t)[0];
@@ -390,6 +394,18 @@ function planoResumo() {
   const i = planoInfo(); if (!i) return '<p class="hint">Comece o plano de 12 semanas em Plano e escores.</p>';
   return `<p><b>Semana ${i.sem} de 12 · ${i.fase[2]}</b></p><p class="small">${i.fase[3]}</p><p class="small mut">Exercício nesta semana: ${i.ex} de ${i.fase[4]} min${i.perdido != null ? ` · ${i.perdido >= 0 ? 'perdeu' : 'ganhou'} ${nf(Math.abs(i.perdido), 1)} kg desde o início` : ''}</p>`;
 }
+function preventInputs() {
+  const p = P(), a = age(), o = indicators(), sc = DB.getRec('escores') || {}, miss = [], warn = [], L = PREVENT_LIMITS;
+  const pa = since(of('pa'), 30), sbp = pa.length ? avg(pa.map(r => r.s)) : of('pa')[0]?.s;
+  const tc = exLast('Colesterol total'), hdl = exLast('HDL'), cr = exLast('Creatinina'), meds = DB.list('med').filter(m => m.ativo !== false);
+  const statin = sc.statin ?? (meds.some(m => /statina|rosuva|atorva|sinva|prava|pitava|lova/i.test(m.nome)) ? true : null);
+  const bpTx = sc.bpTx ?? ((p.conds || []).includes('Hipertensão') ? null : null);
+  if (a == null) miss.push('data de nascimento'); if (!sbp) miss.push('pressão'); if (!tc) miss.push('colesterol total'); if (!hdl) miss.push('HDL'); if (!cr) miss.push('creatinina'); if (!o.imc) miss.push('peso e altura'); if (bpTx == null) miss.push('se toma remédio para pressão'); if (statin == null) miss.push('se toma estatina');
+  if (miss.length) return { miss, warn };
+  const egfr = egfrCkdEpi(cr.v, a, p.sexo), v = { age: a, sex: p.sexo === 'F' ? 'F' : 'M', sbp, bpTx, tc: tc.v, hdl: hdl.v, statin, dm: (p.conds || []).includes('Diabetes tipo 2'), smoking: p.fumo === 'atual', egfr, bmi: o.imc };
+  for (const [k, n, val] of [['age', 'idade', a], ['sbp', 'pressão', sbp], ['tc', 'colesterol total', tc.v], ['hdl', 'HDL', hdl.v], ['bmi', 'IMC', o.imc], ['egfr', 'função renal', egfr]]) if (val < L[k][0] || val > L[k][1]) warn.push(`${n} (${nf(val, 1)}) fora da faixa validada (${L[k][0]} a ${L[k][1]}): o resultado é menos confiável.`);
+  return { miss, warn, v, desc: `${a} anos, pressão ${nf(sbp)}${pa.length > 1 ? ' (média de 30 dias)' : ''}, colesterol ${nf(tc.v)}, HDL ${nf(hdl.v)}, função renal (eGFR) ${egfr} calculada da creatinina ${nf(cr.v, 2)}, IMC ${nf(o.imc, 1)}${v.dm ? ', diabetes' : ''}${v.smoking ? ', fumante' : ''}${bpTx ? ', em tratamento para pressão' : ''}${statin ? ', usa estatina' : ''}` };
+}
 function rPlano() {
   const i = planoInfo(), p = P(), pw = bodyLast('peso');
   if (!i) $('#planoCard').innerHTML = `<h2>Plano de 12 semanas</h2><p class="hint" style="margin:8px 0 14px">Exercício em degraus de baixo impacto, pesagem semanal e metas intermediárias. Primeiro marco: perder 5 a 10% do peso, que já melhora bastante a insulina e o HDL.</p><div class="row"><div><label for="pl_i">Início</label><input id="pl_i" type="date" value="${ymd(Date.now())}"></div><div><label for="pl_p">Peso inicial (kg)</label><input id="pl_p" inputmode="decimal" value="${pw ? String(pw.peso).replace('.', ',') : ''}"></div><div><label for="pl_m">Primeiro marco (kg)</label><input id="pl_m" inputmode="decimal" value="${pw ? String(Math.round(pw.peso * .92)).replace('.', ',') : ''}"></div></div><div class="acts"><button class="btn" id="plGo">Começar o plano</button></div>`;
@@ -404,6 +420,18 @@ function rPlano() {
     $('#plReset').onclick = async () => { if (await ask('Recomeçar o plano', 'O plano atual será encerrado e você poderá começar outro.', 'Recomeçar')) DB.remove('plano'); };
   }
   $('#plGo') && ($('#plGo').onclick = async () => { const pi = num($('#pl_p').value), mc = num($('#pl_m').value); await DB.save({ id: 'plano', kind: 'plano', inicio: $('#pl_i').value || ymd(Date.now()), pesoInicial: pi, marco: mc, t: Date.now() }); toast('Plano iniciado'); });
+  // PREVENT
+  { const pr = preventInputs(), lim = PREVENT_LIMITS, pct = v => nf(v * 100, 1) + '%';
+    let body;
+    if (pr.miss.length) body = `<p class="small">Faltam dados para calcular: <b>${pr.miss.join(', ')}</b>.</p>`;
+    else { const r = prevent(pr.v), t = r.total_cvd, cat = t >= .2 ? ['Alto', 'bad'] : t >= .075 ? ['Intermediário', 'warn'] : t >= .05 ? ['Limítrofe', 'mut'] : ['Baixo', 'ok'];
+      body = `<div style="display:flex;align-items:baseline;gap:10px;margin:10px 0;flex-wrap:wrap"><span class="num" style="font-size:2.2rem;font-weight:650">${pct(t)}</span><span>de risco cardiovascular em 10 anos</span>${pill(cat)}</div>
+      <table><tr><td>Doença aterosclerótica (infarto e AVC)</td><td class="r num">${pct(r.ascvd)}</td></tr><tr><td>Insuficiência cardíaca</td><td class="r num">${pct(r.heart_failure)}</td></tr><tr><td>Doença coronariana</td><td class="r num">${pct(r.chd)}</td></tr><tr><td>AVC</td><td class="r num">${pct(r.stroke)}</td></tr></table>
+      <p class="small mut" style="margin-top:8px">Usado: ${pr.desc}.</p>${pr.warn.length ? `<div class="alert" style="margin-top:8px">${pr.warn.join(' ')}</div>` : ''}`; }
+    $('#prevCard').innerHTML = `<h2>PREVENT · risco cardiovascular em 10 anos</h2>${body}<form id="fprev" class="row" style="margin-top:10px"><div><label for="pv_tx">Toma remédio para pressão?</label><select id="pv_tx"><option value="">—</option><option value="1">Sim</option><option value="0">Não</option></select></div><div><label for="pv_st">Toma estatina (remédio para colesterol)?</label><select id="pv_st"><option value="">—</option><option value="1">Sim</option><option value="0">Não</option></select></div></form><p class="hint" style="margin-top:8px">Equações PREVENT da American Heart Association (2023), para 30 a 79 anos sem doença cardiovascular. Categorias: abaixo de 5% baixo; 5 a 7,4% limítrofe; 7,5 a 19,9% intermediário; 20% ou mais alto. Converse com o médico antes de qualquer decisão.</p>`;
+    const sc0 = DB.getRec('escores') || {}; if (sc0.bpTx != null) $('#pv_tx').value = sc0.bpTx ? '1' : '0'; if (sc0.statin != null) $('#pv_st').value = sc0.statin ? '1' : '0';
+    $$('#fprev select').forEach(x => x.onchange = async () => { const r0 = DB.getRec('escores') || { id: 'escores', kind: 'escores' }; await DB.save({ ...r0, id: 'escores', kind: 'escores', bpTx: $('#pv_tx').value === '' ? null : $('#pv_tx').value === '1', statin: $('#pv_st').value === '' ? null : $('#pv_st').value === '1', t: Date.now() }); });
+  }
   // escores
   const sc = DB.getRec('escores') || {}, fa = { ...(sc.find || {}) }, sb = { ...(sc.stop || {}) }, o = indicators(), a = age();
   if (a != null) fa.idade = a < 45 ? 0 : a < 55 ? 2 : a < 65 ? 3 : 4;
@@ -437,7 +465,7 @@ function summary() {
   if (hb.length) L.push(`Hábitos (${hb.length} dias): exercício ${hb.reduce((s, r) => s + (r.exer || 0), 0)} min no total, sono médio ${nf(avg(hb.filter(r => r.sono != null).map(r => r.sono)), 1)} h, álcool ${hb.reduce((s, r) => s + (r.alcool || 0), 0)} doses.`);
   const ex = Object.entries(exGroups()).map(([n, a]) => `${n}: ${a[0].v} ${a[0].un || ''} (${fmtD(a[0].t)})${a[1] ? ` antes ${a[1].v} (${fmtD(a[1].t)})` : ''}${a[0].ref ? ' ref ' + a[0].ref : ''}`); if (ex.length) L.push('Exames: ' + ex.join('; ') + '.');
   const md = activeMeds(); if (md.length) L.push('Remédios em uso: ' + md.map(m => `${m.nome} ${m.concentracao || ''} ${m.dose || ''} ${(m.horarios || []).join('/')}`).join('; ') + (adherence() != null ? ` (adesão 7 dias ${Math.round(adherence() * 100)}%)` : '') + '.');
-  const sc = DB.getRec('escores'); if (sc) L.push('Escores respondidos: ver Plano e escores.');
+  { const pr = preventInputs(); if (!pr.miss.length) { const r = prevent(pr.v); L.push(`PREVENT (AHA): risco cardiovascular em 10 anos ${nf(r.total_cvd * 100, 1)}% (aterosclerótico ${nf(r.ascvd * 100, 1)}%, insuficiência cardíaca ${nf(r.heart_failure * 100, 1)}%).`); } }
   const nt = since(of('nota'), 30).slice(0, 6); if (nt.length) L.push('Notas: ' + nt.map(r => `${fmtD(r.t)} ${r.cat}: ${String(r.txt).slice(0, 140)}`).join(' | '));
   return L.join('\n');
 }
@@ -449,7 +477,7 @@ function rReport() {
   const p = P(), o = indicators(), by = exGroups(), pa = since(of('pa'), 30), md = activeMeds();
   const tr = (a, b) => `<tr><td>${a}</td><td class="r">${b}</td></tr>`;
   $('#report').innerHTML = `<div class="card f"><div><h2>${esc(p.nome || 'Paciente')} · ${p.sexo === 'F' ? 'feminino' : 'masculino'}, ${age() ?? '?'} anos</h2><p class="small mut">Relatório gerado em ${fmtDT(Date.now())} pela Caderneta de saúde${p.sangue ? ' · tipo sanguíneo ' + esc(p.sangue) : ''}${p.alergias ? ' · alergias: ' + esc(p.alergias) : ''}</p></div>
-  <div class="grid2"><div><h3>Medidas e indicadores</h3><table>${tr('Altura', p.altura ? p.altura + ' cm' : '—')}${tr('Peso', bodyLast('peso') ? nf(bodyLast('peso').peso, 1) + ' kg' : '—')}${tr('IMC', o.imc ? nf(o.imc, 1) + ' ' + pill(clsIMC(o.imc)) : '—')}${tr('Cintura', bodyLast('cintura') ? nf(bodyLast('cintura').cintura, 1) + ' cm' : '—')}${tr('Cintura ÷ altura', o.rcest ? nf(o.rcest, 2) : '—')}${tr('Gordura corporal', bodyLast('gordura') ? nf(bodyLast('gordura').gordura, 1) + '%' : '—')}${tr('HOMA-IR', o.homa ? nf(o.homa.v, 1) : '—')}${tr('TG ÷ HDL', o.tghdl ? nf(o.tghdl.v, 1) : '—')}${tr('Síndrome metabólica', o.sm.filter(x => x[2] === true).length + ' de 5 critérios')}</table></div>
+  <div class="grid2"><div><h3>Medidas e indicadores</h3><table>${tr('Altura', p.altura ? p.altura + ' cm' : '—')}${tr('Peso', bodyLast('peso') ? nf(bodyLast('peso').peso, 1) + ' kg' : '—')}${tr('IMC', o.imc ? nf(o.imc, 1) + ' ' + pill(clsIMC(o.imc)) : '—')}${tr('Cintura', bodyLast('cintura') ? nf(bodyLast('cintura').cintura, 1) + ' cm' : '—')}${tr('Cintura ÷ altura', o.rcest ? nf(o.rcest, 2) : '—')}${tr('Gordura corporal', bodyLast('gordura') ? nf(bodyLast('gordura').gordura, 1) + '%' : '—')}${tr('HOMA-IR', o.homa ? nf(o.homa.v, 1) : '—')}${tr('TG ÷ HDL', o.tghdl ? nf(o.tghdl.v, 1) : '—')}${tr('Síndrome metabólica', o.sm.filter(x => x[2] === true).length + ' de 5 critérios')}${(() => { const pr = preventInputs(); if (pr.miss.length) return ''; const r = prevent(pr.v); return tr('PREVENT, risco CV 10 anos', nf(r.total_cvd * 100, 1) + '%'); })()}</table></div>
   <div><h3>Pressão arterial (30 dias)</h3>${pa.length ? `<table>${tr('Medidas', pa.length)}${tr('Média', nf(avg(pa.map(r => r.s))) + '/' + nf(avg(pa.map(r => r.d))) + ' mmHg')}${tr('Maior', Math.max(...pa.map(r => r.s)) + '/' + Math.max(...pa.map(r => r.d)))}${tr('Menor', Math.min(...pa.map(r => r.s)) + '/' + Math.min(...pa.map(r => r.d)))}</table>` : '<p class="mut">Sem medidas no período.</p>'}
   <h3 style="margin-top:14px">Remédios em uso</h3>${md.length ? `<table>${md.map(m => tr(`${esc(m.nome)} ${esc(m.concentracao || '')}`, `${esc(m.dose || '')} · ${esc((m.horarios || []).join(', '))}`)).join('')}</table>` : '<p class="mut">Nenhum cadastrado.</p>'}</div></div>
   <div><h3>Condições e histórico</h3><p>${esc((p.conds || []).join(', ') || 'Nenhuma condição marcada')}. Família: ${esc((p.fam || []).join(', ') || 'nada marcado')}. Tabagismo: ${esc(({ nunca: 'nunca fumou', ex: 'ex-fumante', atual: 'fuma' })[p.fumo] || '—')}. Atividade: ${esc(p.ativ || '—')}. Ronco: ${esc(p.ronco || '—')}.</p></div>

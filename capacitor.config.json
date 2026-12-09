@@ -1,10 +1,23 @@
 {
   "appId": "io.github.capilinux.caderneta",
-  "appName": "Caderneta de saúde",
+  "appName": "Caderneta de sa\u00fade",
   "webDir": "www",
-  "android": { "backgroundColor": "#0b5d6e", "allowMixedContent": false },
+  "android": {
+    "backgroundColor": "#0b5d6e",
+    "allowMixedContent": false
+  },
   "plugins": {
-    "LocalNotifications": { "smallIcon": "ic_stat_caderneta", "iconColor": "#0b5d6e" },
-    "StatusBar": { "backgroundColor": "#0b5d6e", "style": "DARK", "overlaysWebView": false }
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_caderneta",
+      "iconColor": "#0b5d6e"
+    },
+    "StatusBar": {
+      "backgroundColor": "#0b5d6e",
+      "style": "DARK",
+      "overlaysWebView": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
   }
 }
