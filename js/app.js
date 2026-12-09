@@ -531,7 +531,7 @@ $('#stClean').onclick = async () => { const n = await DB.cleanOrphans(); toast(n
 $('#wipeBtn').onclick = async () => { if (!await ask('Apagar tudo', 'Todos os registros, fotos e PDFs deste aparelho serão apagados. Isso não pode ser desfeito.', 'Apagar tudo', true)) return; await DB.wipe(); toast('Dados apagados'); location.hash = '#painel'; };
 const bkName = () => `caderneta-saude-${ymd(Date.now())}.zip`;
 async function makeBackup() { const m = $('#bkMsg'); m.textContent = 'Preparando a cópia…'; const blob = await DB.exportZip((i, n) => m.textContent = `Preparando anexos ${i} de ${n}…`); m.textContent = `Cópia pronta: ${bytes(blob.size)}${DB.hasPassword() ? ', criptografada com sua senha' : ''}.`; render(); return blob; }
-$('#bkShare').onclick = async () => { try { const b = await makeBackup(), r = await share(b, bkName(), 'Cópia de segurança da Caderneta de saúde'); if (r === 'downloaded') $('#bkMsg').textContent += ' Salva na pasta de downloads.'; } catch (e) { console.error(e); $('#bkMsg').textContent = 'Erro ao criar a cópia: ' + e.message; } };
+$('#bkShare').onclick = async () => { try { const b = await makeBackup(), r = await share(b, bkName(), 'Cópia de segurança da Caderneta de saúde'); if (r === 'downloaded') $('#bkMsg').textContent += ' Salva na pasta de downloads.'; else if (r === 'error') $('#bkMsg').textContent = 'A cópia foi criada, mas o menu de compartilhar do Android não abriu. Detalhes em Lembretes → Diagnóstico.'; } catch (e) { console.error(e); N.dlog('exportar falhou', e?.message || String(e)); $('#bkMsg').textContent = 'Erro ao criar a cópia: ' + (e.message || e); } };
 $('#bkSave').onclick = async () => { try { download(await makeBackup(), bkName()); } catch (e) { $('#bkMsg').textContent = 'Erro: ' + e.message; } };
 $('#bkIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const m = $('#bkMsg');
@@ -564,8 +564,8 @@ async function rRem() {
     + (sys?.model ? `<br><span class="mut">${esc(sys.manufacturer)} ${esc(sys.model)} · Android ${esc(sys.release)}</span>` : '');
   $('#remAllow').hidden = perm === 'granted'; $('#remExact').hidden = ex === 'granted'; $('#remBat').hidden = !!sys?.batteryUnrestricted;
   $('#remDiag').textContent = [sys ? 'sistema: ' + JSON.stringify(sys) : 'sistema: indisponível', ...N.diag].join('\n');
-  if (document.activeElement?.closest?.('#remNat')) return;
-  $('#remMeds').checked = c.meds; $('#remPriv').checked = c.priv; $('#remPA').value = (c.paTimes || []).join(', '); $('#remPesoD').value = String(c.pesoDia ?? ''); $('#remPesoH').value = c.pesoHora; $('#remBk').checked = c.bk;
+  const set = (id, prop, v) => { const el = $('#' + id); if (el && el !== document.activeElement) el[prop] = v; };
+  set('remMeds', 'checked', c.meds); set('remPriv', 'checked', c.priv); set('remPA', 'value', (c.paTimes || []).join(', ')); set('remPesoD', 'value', String(c.pesoDia ?? '')); set('remPesoH', 'value', c.pesoHora); set('remBk', 'checked', c.bk);
 }
 const parseTimes = t => [...new Set([...String(t).matchAll(/(\d{1,2})(?:\s*[:hH]\s*(\d{2}))?/g)].map(m => pad(Math.min(23, +m[1])) + ':' + pad(Math.min(59, +(m[2] || 0)))))].sort();
 async function saveRem() { await DB.setCfg('remMeds', $('#remMeds').checked); await DB.setCfg('remPriv', $('#remPriv').checked); await DB.setCfg('remPA', parseTimes($('#remPA').value)); await DB.setCfg('remPesoD', $('#remPesoD').value); await DB.setCfg('remPesoH', $('#remPesoH').value || '07:00'); await DB.setCfg('remBk', $('#remBk').checked); lastSig = ''; await doSchedule(); $('#remMsg').textContent = 'Lembretes atualizados.'; rRem(); }

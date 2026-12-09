@@ -1,5 +1,5 @@
 /* Utilitários de interface. */
-import { isNative, nativeShare } from './native.js';
+import { isNative, nativeShare, dlog } from './native.js';
 export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const pad = n => String(n).padStart(2, '0');
@@ -57,9 +57,9 @@ export function spark(arr) {
   const p = [...arr].sort((a, b) => a.t - b.t).slice(-8); if (p.length < 2) return ''; const vs = p.map(x => x.v), lo = Math.min(...vs), hi = Math.max(...vs), w = 72, h = 22;
   return `<svg width="${w}" height="${h}" aria-hidden="true" style="vertical-align:middle;overflow:visible"><polyline points="${p.map((x, i) => `${(i / (p.length - 1) * w).toFixed(1)},${(h - 3 - (hi === lo ? .5 : (x.v - lo) / (hi - lo)) * (h - 6)).toFixed(1)}`).join(' ')}" fill="none" style="stroke:var(--pri)" stroke-width="2"/></svg>`;
 }
-export function download(blob, name) { if (isNative) return nativeShare(blob, name, 'Salvar ou enviar'); const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+export function download(blob, name) { if (isNative) return nativeShare(blob, name, 'Salvar ou enviar').catch(e => dlog('salvar falhou', e?.message || String(e))); const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 export async function share(blob, name, text) {
-  if (isNative) { try { await nativeShare(blob, name, text); return 'shared'; } catch (e) { return /cancel/i.test(e?.message || '') ? 'cancel' : (console.error(e), 'error'); } }
+  if (isNative) { try { await nativeShare(blob, name, text); return 'shared'; } catch (e) { return /cancel/i.test(e?.message || '') ? 'cancel' : (dlog('compartilhar falhou', (e?.code ? e.code + ': ' : '') + (e?.message || e)), 'error'); } }
   const f = new File([blob], name, { type: blob.type || 'application/zip' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: name, text }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancel'; } }
   download(blob, name); return 'downloaded';

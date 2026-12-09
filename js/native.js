@@ -1,7 +1,7 @@
 /* Recursos nativos do Android (Capacitor). No navegador, tudo aqui vira "não disponível" e o app segue igual. */
 const C = window.Capacitor;
 export const isNative = !!(C && C.isNativePlatform && C.isNativePlatform());
-const plug = n => (isNative && C.registerPlugin ? C.registerPlugin(n) : null);
+const plug = n => { if (!isNative) return null; try { if (C.registerPlugin) return C.registerPlugin(n); } catch (e) { console.warn('plugin', n, e); } return C.Plugins?.[n] || null; };
 export const LN = plug('LocalNotifications'), FS = plug('Filesystem'), SH = plug('Share'), APP = plug('App'), SB = plug('StatusBar'), SYS = plug('SystemSettings');
 /* Registro de diagnóstico (últimos eventos das notificações), mostrado em Configurações. */
 export const diag = [];
