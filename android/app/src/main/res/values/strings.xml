@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Caderneta de saúde</string>
+    <string name="title_activity_main">Caderneta de saúde</string>
+    <string name="package_name">io.github.capilinux.caderneta</string>
+    <string name="custom_url_scheme">io.github.capilinux.caderneta</string>
+</resources>

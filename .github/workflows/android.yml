@@ -1,0 +1,86 @@
+name: App Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'js/**', 'vendor/**', 'icons/**', 'android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      LOG: ${{ runner.temp }}/build.log
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Chave de assinatura
+        id: ks
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::warning::Faltam os segredos ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD. O APK não foi gerado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar o app
+        if: steps.ks.outputs.ok == 'true'
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee -a "$LOG"
+          npm run build 2>&1 | tee -a "$LOG"
+          npx cap sync android 2>&1 | tee -a "$LOG"
+
+      - name: Compilar APK
+        if: steps.ks.outputs.ok == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
+        run: |
+          set -o pipefail
+          cd android && chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee -a "$LOG"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Caderneta-de-saude.apk"
+
+      - name: Publicar versão
+        if: steps.ks.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.${{ github.run_number }}
+          name: Caderneta de saúde 1.1.${{ github.run_number }}
+          make_latest: true
+          files: Caderneta-de-saude.apk
+          body: |
+            App Android da Caderneta de saúde.
+            Instalar: baixe **Caderneta-de-saude.apk** no celular e abra o arquivo (permita "instalar apps desconhecidos" para o navegador ou o app Arquivos, se for pedido).
+            Atualizações instalam por cima e mantêm os dados.
+
+      - name: Guardar log da falha
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP" && mkdir logrepo && cd logrepo && git init -q && git checkout -q -b build-logs
+          tail -c 200000 "$LOG" > build.log 2>/dev/null || echo "sem log" > build.log
+          git add build.log && git -c user.name=ci -c user.email=ci@local commit -qm "log da execução ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-logs

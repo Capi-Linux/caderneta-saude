@@ -298,6 +298,19 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
   <div class="vhead"><h1>Configurações</h1></div>
   <div class="grid2">
     <div class="card f" id="cfgInstall" hidden><h2>Instalar o aplicativo</h2><p class="hint">Instale para abrir pelo ícone, em tela cheia e sem internet.</p><div><button class="btn" id="installBtn">Instalar</button></div></div>
+    <div class="card f" id="remCard"><h2>Lembretes e notificações</h2>
+      <p class="hint" id="remWeb">Os lembretes com o celular bloqueado e o app fechado funcionam no aplicativo Android. No navegador, os horários aparecem quando você abre a Caderneta.</p>
+      <div id="remNat" class="f" style="gap:12px">
+        <p class="small" id="remPerm"></p>
+        <div class="acts" style="margin:0"><button class="btn" id="remAllow">Permitir notificações</button><button id="remExact">Permitir alarmes exatos</button><button id="remTest">Testar notificação</button></div>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remMeds">Lembrar dos remédios em cada horário (com botões "Tomei" e "Adiar")</label>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remPriv">Esconder o nome do remédio na tela de bloqueio</label>
+        <div><label for="remPA">Lembrar de medir a pressão (horários separados por vírgula; vazio = desligado)</label><input id="remPA" placeholder="07:00, 21:00"></div>
+        <div class="row"><div><label for="remPesoD">Lembrar de pesar</label><select id="remPesoD"><option value="">Desligado</option><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div><div><label for="remPesoH">Horário</label><input id="remPesoH" type="time" value="07:00"></div></div>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remBk">Avisar quando passar do prazo da cópia de segurança</label>
+        <p class="hint">No Samsung, para os alarmes não atrasarem: Configurações do celular → Aplicativos → Caderneta de saúde → Bateria → <b>Sem restrições</b>.</p>
+        <div id="remMsg" class="small" aria-live="polite"></div>
+      </div></div>
     <div class="card f"><h2>Cópia de segurança e sincronização</h2>
       <p class="hint">Um arquivo .zip com todos os registros, fotos e PDFs. Para sincronizar celular e computador: exporte em um, abra no outro com "Importar". A importação mescla: nada é duplicado e fica a versão mais recente de cada registro.</p>
       <p class="small" id="bkInfo"></p>
@@ -321,6 +334,7 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
     <div class="card f"><h2>Armazenamento</h2><div id="stInfo" class="small"></div>
       <div class="acts" style="margin:0"><button id="stPersist">Proteger contra limpeza automática</button><button id="stClean">Limpar anexos sem uso</button></div></div>
     <div class="card f"><h2>Apagar dados</h2><p class="hint">Remove todos os registros e anexos deste aparelho. Faça uma cópia antes.</p><div><button class="danger" id="wipeBtn">Apagar tudo deste aparelho</button></div></div>
+    <div class="card f" id="getApk"><h2>App para Android</h2><p class="hint">Versão instalável com lembretes de remédios, pressão e pesagem que tocam mesmo com o app fechado. Os dados deste navegador passam para o app pela cópia de segurança.</p><div><a class="lbtn btn" href="https://github.com/Capi-Linux/caderneta-saude/releases/latest/download/Caderneta-de-saude.apk">Baixar o app Android</a></div></div>
     <div class="card f"><h2>Sobre</h2><p class="small mut">Caderneta de saúde <span id="ver"></span>. Seus dados ficam apenas neste aparelho; o site só entrega o aplicativo. Classificações segundo a Diretriz Brasileira de Hipertensão 2025, a Sociedade Brasileira de Diabetes 2025 e critérios internacionais. Ferramenta de acompanhamento: não substitui consulta médica. Emergência: SAMU 192.</p></div>
   </div>
 </section>

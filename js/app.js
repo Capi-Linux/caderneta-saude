@@ -1,10 +1,11 @@
 import * as DB from './store.js';
-import { $, $$, esc, pad, DAY, ymd, tsOf, nowLocal, fmtD, fmtDT, nf, dg, num, avg, bytes, pill, toast, sheet, closeSheet, ask, chart, spark, download, share } from './ui.js';
+import { $, $$, esc, pad, DAY, ymd, tsOf, nowLocal, fmtD, fmtDT, nf, dg, num, avg, bytes, pill, toast, sheet, closeSheet, sheetOpen, ask, chart, spark, download, share } from './ui.js';
 import { parseLab, pdfLines, toNum, canon } from './parser.js';
 import * as AI from './ai.js';
+import * as N from './native.js';
 import { clsPA, clsGli, clsCint, clsIMC, clsGordura, clsVisceral, FINDRISC_Q, findrisc, STOPBANG_Q, stopbang } from './scores.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const KN = { pa: 'Pressão', peso: 'Medidas', glic: 'Glicose', hab: 'Hábitos', nota: 'Nota', exame: 'Exame', bio: 'Bioimpedância', med: 'Remédio' };
 const COND = ['Hipertensão', 'Pré-hipertensão', 'Diabetes tipo 2', 'Pré-diabetes', 'Resistência à insulina', 'Colesterol alto', 'HDL baixo', 'Triglicerídeos altos', 'Esteatose hepática', 'Apneia do sono', 'Doença cardíaca', 'AVC prévio', 'Doença renal', 'Hipotireoidismo', 'Gota / ácido úrico alto', 'Ansiedade ou depressão'];
 const FAM = ['Infarto ou AVC antes dos 55 anos', 'Hipertensão', 'Diabetes', 'Colesterol alto', 'Câncer de próstata', 'Câncer de intestino', 'Morte súbita'];
@@ -196,6 +197,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-file]'); if (!b) return; const blob = await DB.getFile(b.dataset.file); if (!blob) return toast('Arquivo não encontrado');
   const url = URL.createObjectURL(blob);
   if (/^image\//.test(blob.type)) sheet(b.dataset.fname || 'Foto', `<img src="${url}" alt="" style="width:100%;border-radius:12px"><div class="acts"><button id="fDl">Baixar</button></div>`, { wide: true });
+  else if (N.isNative) { try { await N.nativeOpen(blob, b.dataset.fname || 'documento.pdf'); } catch (x) { toast('Nenhum app para abrir o PDF'); } return; }
   else sheet(b.dataset.fname || 'Documento', `<p class="hint">PDF de ${bytes(blob.size)}.</p><div class="acts"><a class="lbtn btn" href="${url}" target="_blank" rel="noopener">Abrir PDF</a><button id="fDl">Baixar</button></div>`);
   $('#fDl').onclick = () => download(blob, b.dataset.fname || 'arquivo');
 });
@@ -483,7 +485,7 @@ async function rConfig() {
   const lb = DB.getCfg('lastBackup'); $('#bkInfo').textContent = lb ? 'Última cópia: ' + fmtDT(lb) : 'Nenhuma cópia feita ainda.';
   const st = await DB.storageInfo();
   $('#stInfo').innerHTML = `${st.nRecs} registros e ${st.nFiles} anexos (${bytes(st.fbytes)}). Espaço usado pelo app: ${bytes(st.usage)}${st.quota ? ' de ' + bytes(st.quota) + ' disponíveis' : ''}.<br>${st.persisted ? pill(['Protegido contra limpeza automática', 'ok']) : pill(['O navegador pode limpar os dados se faltar espaço', 'warn'])}`;
-  $('#stPersist').hidden = st.persisted; $('#ver').textContent = 'versão ' + VERSION;
+  $('#stPersist').hidden = st.persisted || N.isNative; const ai = await N.appInfo(); $('#ver').textContent = 'versão ' + VERSION + (ai ? ` · app Android ${ai.version} (${ai.build})` : ' · web'); await rRem();
 }
 $('#pwF').addEventListener('submit', async e => { e.preventDefault(); const n1 = $('#pwN1').value, n2 = $('#pwN2').value, er = $('#pwErr'); er.textContent = '';
   if (n1.length < 6) return er.textContent = 'Use pelo menos 6 caracteres.'; if (n1 !== n2) return er.textContent = 'As senhas não conferem.';
@@ -516,6 +518,47 @@ $('#bkIn').onchange = async e => {
   } catch (x) { console.error(x); m.textContent = x.message || 'Não foi possível ler o arquivo.'; }
 };
 
+
+/* ---------------- lembretes nativos ---------------- */
+const remCfg = () => ({ meds: DB.getCfg('remMeds', true), priv: DB.getCfg('remPriv', false), paTimes: DB.getCfg('remPA', []), pesoDia: DB.getCfg('remPesoD', ''), pesoHora: DB.getCfg('remPesoH', '07:00'), bk: DB.getCfg('remBk', true) });
+let schedT = null, lastSig = '';
+function scheduleSoon() { if (!N.isNative || DB.S.locked) return; clearTimeout(schedT); schedT = setTimeout(doSchedule, 800); }
+async function doSchedule() {
+  const c = remCfg(), days = +DB.getCfg('bkDays', 7), lb = DB.getCfg('lastBackup') || Date.now();
+  const meds = c.meds ? activeMeds().map(m => ({ id: m.id, nome: m.nome, concentracao: m.concentracao, dose: m.dose, obs: m.obs, horarios: m.horarios, fim: m.fim })) : [];
+  let due = c.bk && days ? Math.max(Date.now() + 60e3, lb + days * DAY) : null; if (due) { const d = new Date(due); d.setHours(19, 0, 0, 0); due = d.getTime() < Date.now() ? Date.now() + 3600e3 : d.getTime(); }
+  const sig = JSON.stringify([meds, c, due && ymd(due)]); if (sig === lastSig) return; lastSig = sig;
+  try { const r = await N.reschedule({ meds, cfg: { paTimes: c.paTimes, pesoDia: c.pesoDia, pesoHora: c.pesoHora, backupDue: due }, privacy: c.priv }); DB.setCfg('remInfo', r); } catch (e) { console.warn('agendamento', e); lastSig = ''; }
+}
+DB.S.listeners.add(scheduleSoon);
+async function rRem() {
+  $('#remWeb').hidden = N.isNative; $('#remNat').hidden = !N.isNative; if (!N.isNative) return;
+  const c = remCfg(), perm = await N.notifPermission(false), ex = await N.exactAlarmStatus(), info = DB.getCfg('remInfo');
+  $('#remPerm').innerHTML = (perm === 'granted' ? pill(['Notificações permitidas', 'ok']) : pill(['Notificações bloqueadas', 'bad'])) + ' ' + (ex === 'granted' ? pill(['Alarmes exatos', 'ok']) : pill(['Alarmes podem atrasar', 'warn'])) + (info?.n ? ` <span class="mut">· ${info.n} lembretes programados</span>` : '');
+  $('#remAllow').hidden = perm === 'granted'; $('#remExact').hidden = ex === 'granted';
+  if (document.activeElement?.closest?.('#remNat')) return;
+  $('#remMeds').checked = c.meds; $('#remPriv').checked = c.priv; $('#remPA').value = (c.paTimes || []).join(', '); $('#remPesoD').value = String(c.pesoDia ?? ''); $('#remPesoH').value = c.pesoHora; $('#remBk').checked = c.bk;
+}
+const parseTimes = t => [...new Set([...String(t).matchAll(/(\d{1,2})(?:\s*[:hH]\s*(\d{2}))?/g)].map(m => pad(Math.min(23, +m[1])) + ':' + pad(Math.min(59, +(m[2] || 0)))))].sort();
+async function saveRem() { await DB.setCfg('remMeds', $('#remMeds').checked); await DB.setCfg('remPriv', $('#remPriv').checked); await DB.setCfg('remPA', parseTimes($('#remPA').value)); await DB.setCfg('remPesoD', $('#remPesoD').value); await DB.setCfg('remPesoH', $('#remPesoH').value || '07:00'); await DB.setCfg('remBk', $('#remBk').checked); lastSig = ''; await doSchedule(); $('#remMsg').textContent = 'Lembretes atualizados.'; rRem(); }
+['remMeds', 'remPriv', 'remPesoD', 'remPesoH', 'remBk'].forEach(id => $('#' + id).onchange = saveRem); $('#remPA').onchange = saveRem;
+$('#remAllow').onclick = async () => { const p = await N.notifPermission(true); if (p !== 'granted') $('#remMsg').textContent = 'Permissão negada. Libere em Configurações do celular → Aplicativos → Caderneta de saúde → Notificações.'; lastSig = ''; await doSchedule(); rRem(); };
+$('#remExact').onclick = async () => { await N.openExactAlarmSettings(); setTimeout(rRem, 1500); };
+$('#remTest').onclick = async () => { if ((await N.notifPermission(true)) !== 'granted') return toast('Permita as notificações primeiro'); await N.testNotification(); toast('Notificação de teste em 5 segundos'); };
+async function applyDose(medId, h, day, status = 'tomado') { const m = DB.getRec(medId); if (!m) return; const d = new Date(); await DB.save({ id: doseId(m, day, h), kind: 'dose', medId, nome: m.nome, dia: day, h, hReal: `${pad(d.getHours())}:${pad(d.getMinutes())}`, status, t: Date.now() }); }
+async function flushPending() { const q = DB.getCfg('pendDoses', []); if (!q.length || DB.S.locked) return; for (const x of q) await applyDose(x.medId, x.h, x.day); await DB.setCfg('pendDoses', []); toast(q.length + ' dose(s) marcada(s) pela notificação'); }
+async function onNotif(action, ex, n) {
+  const day = ymd(Date.now()), tipo = ex.tipo === 'adiado' ? ex.orig : ex.tipo;
+  if (tipo === 'dose' && action === 'tomei') { if (DB.S.locked) { await DB.setCfg('pendDoses', [...DB.getCfg('pendDoses', []), { medId: ex.medId, h: ex.h, day }]); } else { await applyDose(ex.medId, ex.h, day); toast('Dose registrada'); } return; }
+  if (action === 'adiar') { await N.snooze(n, 15); toast('Lembrete adiado por 15 minutos'); return; }
+  location.hash = '#' + ({ dose: 'remedios', pa: 'registrar-pa', peso: 'registrar-medidas', backup: 'config' }[tipo] || 'painel');
+}
+if (N.isNative) {
+  N.setupNotifications(onNotif);
+  N.setupApp({ onBack: () => { if (sheetOpen()) closeSheet(); else if (view !== 'painel') location.hash = '#painel'; else N.exitApp(); }, onResume: () => { render(); scheduleSoon(); } });
+  $('#cfgInstall').remove(); $('#getApk').remove();
+}
+
 /* ---------------- bloqueio ---------------- */
 let idle = null;
 function bump() { clearTimeout(idle); const min = +DB.getCfg('autolock', 15); if (DB.hasPassword() && !DB.S.locked && min) idle = setTimeout(lockNow, min * 60e3); }
@@ -525,14 +568,14 @@ function lockNow() { DB.lock(); pfFilled = false; showLock(); }
 function showLock() { $('#app').hidden = true; $('#lock').hidden = false; $('#lockErr').textContent = ''; $('#lockPw').value = ''; setTimeout(() => $('#lockPw').focus(), 60); }
 $('#hlock').onclick = lockNow;
 $('#lockF').onsubmit = async e => { e.preventDefault(); const b = e.submitter || $('#lockF button'); b.disabled = true; b.textContent = 'Verificando…';
-  try { if (await DB.unlock($('#lockPw').value)) { $('#lock').hidden = true; $('#app').hidden = false; bump(); route(); DB.cleanOrphans(); } else $('#lockErr').textContent = 'Senha incorreta.'; } finally { b.disabled = false; b.textContent = 'Desbloquear'; } };
+  try { if (await DB.unlock($('#lockPw').value)) { $('#lock').hidden = true; $('#app').hidden = false; bump(); route(); DB.cleanOrphans(); flushPending(); scheduleSoon(); } else $('#lockErr').textContent = 'Senha incorreta.'; } finally { b.disabled = false; b.textContent = 'Desbloquear'; } };
 $('#lockWipe').onclick = async () => { if (!await ask('Apagar este aparelho', 'Todos os dados deste aparelho serão apagados. Você poderá restaurar uma cópia de segurança depois.', 'Apagar', true)) return; await DB.wipe(); $('#lock').hidden = true; $('#app').hidden = false; location.hash = '#config'; route(); };
 
 /* ---------------- início ---------------- */
 (async () => {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !N.isNative) navigator.serviceWorker.register('sw.js').catch(() => { });
   resetTimes();
   const st = await DB.init(); applyLook();
-  if (st === 'locked') showLock(); else { route(); DB.cleanOrphans(); bump(); }
+  if (st === 'locked') showLock(); else { route(); DB.cleanOrphans(); bump(); flushPending(); scheduleSoon(); if (N.isNative && DB.list('med').length && (await N.notifPermission(false)) === 'prompt') N.notifPermission(true).then(scheduleSoon); }
   if (DB.list().length > 0 || st === 'locked') DB.askPersist();
 })();

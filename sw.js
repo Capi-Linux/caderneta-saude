@@ -1,8 +1,8 @@
 /* Service worker: guarda o aplicativo para funcionar sem internet. Nenhum dado pessoal passa por aqui. */
-const VERSION = 'caderneta-v1.0.0';
+const VERSION = 'caderneta-v1.1.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
-  './js/app.js', './js/store.js', './js/parser.js', './js/ai.js', './js/scores.js', './js/ui.js',
+  './js/app.js', './js/store.js', './js/parser.js', './js/ai.js', './js/scores.js', './js/ui.js', './js/native.js',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/jszip.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/favicon-32.png'
 ];
