@@ -5,11 +5,13 @@ import * as AI from './ai.js';
 import * as N from './native.js';
 import { clsPA, clsGli, clsCint, clsIMC, clsGordura, clsVisceral, FINDRISC_Q, findrisc, STOPBANG_Q, stopbang } from './scores.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const KN = { pa: 'Pressão', peso: 'Medidas', glic: 'Glicose', hab: 'Hábitos', nota: 'Nota', exame: 'Exame', bio: 'Bioimpedância', med: 'Remédio' };
 const COND = ['Hipertensão', 'Pré-hipertensão', 'Diabetes tipo 2', 'Pré-diabetes', 'Resistência à insulina', 'Colesterol alto', 'HDL baixo', 'Triglicerídeos altos', 'Esteatose hepática', 'Apneia do sono', 'Doença cardíaca', 'AVC prévio', 'Doença renal', 'Hipotireoidismo', 'Gota / ácido úrico alto', 'Ansiedade ou depressão'];
 const FAM = ['Infarto ou AVC antes dos 55 anos', 'Hipertensão', 'Diabetes', 'Colesterol alto', 'Câncer de próstata', 'Câncer de intestino', 'Morte súbita'];
 const EXS = ['Glicose', 'Hemoglobina glicada (HbA1c)', 'Insulina', 'Colesterol total', 'HDL', 'LDL', 'VLDL', 'Triglicerídeos', 'Lipoproteína (a)', 'Vitamina D', 'Vitamina B12', 'Ferritina', 'PSA total', 'PSA livre', 'Testosterona total', 'SHBG', 'TSH', 'T4 livre', 'Creatinina', 'Ureia', 'TGO', 'TGP', 'GGT', 'CPK', 'Ácido úrico', 'PCR', 'Hemoglobina', 'Hematócrito', 'Leucócitos', 'Plaquetas'];
+
+const waitTxt = s => `Na fila da AI Horde: ${s.queue_position ? 'posição ' + s.queue_position + ', ' : ''}cerca de ${Math.max(5, Math.round(s.wait_time || 30))} s…`;
 
 /* ---------------- dados derivados ---------------- */
 const P = () => DB.getRec('perfil') || {};
@@ -97,6 +99,8 @@ function rPainel() {
   if (!bodyLast('pescoco')) al.push(['info', 'Registre a medida do pescoço: acima de 43 cm em homens aumenta o risco de apneia.']);
   const vd = exLast('Vitamina D'); if (vd && vd.v >= 80) al.push(['', `Vitamina D em ${nf(vd.v, 1)} ng/mL, perto do limite de 100. ${DB.list('med').some(m => /vitamina d|colecalciferol/i.test(m.nome)) ? 'Confira a dose do suplemento com o médico.' : 'Se toma suplemento, cadastre em Remédios e confira a dose com o médico.'}`]);
   const days = +DB.getCfg('bkDays', 7), lb = DB.getCfg('lastBackup'); if (days && DB.list().length > 3 && (!lb || Date.now() - lb > days * DAY)) al.push(['', `${lb ? 'Sua última cópia de segurança foi em ' + fmtD(lb) : 'Você ainda não fez cópia de segurança'}. <a href="#config">Fazer cópia agora</a>.`]);
+  { const nowH = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`, late = dosesOf(ymd(Date.now())).filter(x => !x.rec && x.h < nowH); if (late.length) al.push(['bad', `${late.length === 1 ? 'Dose atrasada' : late.length + ' doses atrasadas'}: ${late.map(x => esc(x.m.nome) + ' das ' + x.h).join(', ')}. Marque abaixo em Doses de hoje.`]); }
+  if (N.isNative && DB.getCfg('updLatest') && appVer && verNum(DB.getCfg('updLatest')) > verNum(appVer)) al.push(['info', `Nova versão do app disponível. <a href="#config">Ver em Configurações</a>.`]);
   if (!DB.list().length) al.push(['ok', 'Comece pelo Perfil (altura e nascimento) e registre sua pressão e seu peso de hoje.']);
   $('#alerts').innerHTML = al.map(([c, t]) => `<div class="alert ${c}">${t}</div>`).join('');
   // doses
@@ -143,7 +147,7 @@ $$('input[data-photo]').forEach(inp => inp.addEventListener('change', async () =
   const form = $(`form[data-k=${k}]`), box = $('.photoPrev', form);
   for (const f of files) { const opt = /^image\//.test(f.type) ? await DB.optimizeImage(f) : f; pend[k] = [...(pend[k] || []), new File([opt], f.name.replace(/\.\w+$/, '') + (opt.type === 'image/webp' ? '.webp' : opt.type === 'image/jpeg' ? '.jpg' : '.' + (f.name.split('.').pop() || 'bin')), { type: opt.type })]; }
   box.innerHTML = prevHtml(k);
-  if ((k === 'pa' || k === 'medidas') && await AI.aiReady()) {
+  if ((k === 'pa' || k === 'medidas') && await AI.aiVision()) {
     box.insertAdjacentHTML('beforeend', '<p class="small mut" id="aiReading">Lendo o visor com a IA…</p>');
     try {
       const img = pend[k][pend[k].length - 1];
@@ -239,8 +243,8 @@ async function importExams(files) {
     needAI.push(f);
   }
   if (needAI.length) {
-    if (await AI.aiReady()) { exMsg(`Lendo ${needAI.length} arquivo(s) com a IA…`); for (const f of needAI) { try { const out = await AI.readLab([f]); for (const x of Array.isArray(out) ? out : []) { const v = typeof x.valor === 'number' ? x.valor : toNum(x.valor); if (!x.nome || isNaN(v) || !/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) continue; raw.push({ nome: canon(String(x.nome)), v, un: String(x.unidade || ''), ref: String(x.referencia || '').slice(0, 40), data: x.data, origem: 'laudo', file: f.name }); } } catch (e) { exMsg('IA: ' + esc(e.message), 'bad'); } } }
-    else exMsg(`${needAI.map(f => esc(f.name)).join(', ')}: formato não lido automaticamente. Configure a IA em Configurações, ou digite os resultados; o arquivo pode ser guardado assim mesmo.`, '');
+    if (await AI.aiReady()) { exMsg(`Lendo ${needAI.length} arquivo(s) com a IA…`); for (const f of needAI) { try { const out = await AI.readLab([f], st => exMsg(waitTxt(st))); for (const x of Array.isArray(out) ? out : []) { const v = typeof x.valor === 'number' ? x.valor : toNum(x.valor); if (!x.nome || isNaN(v) || !/^\d{4}-\d{2}-\d{2}$/.test(x.data || '')) continue; raw.push({ nome: canon(String(x.nome)), v, un: String(x.unidade || ''), ref: String(x.referencia || '').slice(0, 40), data: x.data, origem: 'laudo', file: f.name }); } } catch (e) { exMsg('IA: ' + esc(e.message), 'bad'); } } }
+    else exMsg(`${needAI.map(f => esc(f.name)).join(', ')}: formato não lido automaticamente. Configure a IA em Configurações (a AI Horde é gratuita para PDFs com texto), ou digite os resultados; o arquivo pode ser guardado assim mesmo.`, '');
   }
   const have = new Set(DB.list('exame').map(r => r.nome + '|' + ymd(r.t))), seen = new Map();
   for (const r of raw) { if (!r.data || isNaN(r.v)) continue; const k = r.nome + '|' + r.data, p = seen.get(k); if (p && (p.origem === 'laudo' || r.origem !== 'laudo')) continue; seen.set(k, { ...r, dup: have.has(k) }); }
@@ -298,7 +302,7 @@ async function importBio(files) {
   files = [...files]; if (!files.length) return; const prepped = []; for (const f of files) prepped.push(await prepFile(f));
   if (!await AI.aiReady()) { $('#bioMsg').innerHTML = '<div class="alert">Sem IA configurada: digite os valores. O arquivo será guardado junto.</div>'; return bioForm({}, prepped); }
   $('#bioMsg').innerHTML = '<p class="small mut">Lendo o relatório com a IA…</p>';
-  try { const d = await AI.readBio(prepped); $('#bioMsg').innerHTML = '<div class="alert ok">Valores lidos. Confira antes de salvar.</div>'; bioForm(d || {}, prepped); }
+  try { const d = await AI.readBio(prepped, st => $('#bioMsg').innerHTML = `<p class="small mut">${waitTxt(st)}</p>`); $('#bioMsg').innerHTML = '<div class="alert ok">Valores lidos. Confira antes de salvar.</div>'; bioForm(d || {}, prepped); }
   catch (e) { $('#bioMsg').innerHTML = `<div class="alert bad">${esc(e.message)} Digite os valores.</div>`; bioForm({}, prepped); }
 }
 $('#bioIn').onchange = e => { importBio(e.target.files); e.target.value = ''; }; $('#bioCam').onchange = e => { importBio(e.target.files); e.target.value = ''; };
@@ -350,7 +354,7 @@ async function importRx(files) {
   if (!await AI.aiReady()) { $('#rxMsg').innerHTML = '<div class="alert">Sem IA configurada: a receita será guardada e você cadastra os remédios em "Adicionar remédio".</div>'; await saveRx({}, []); return; }
   $('#rxMsg').innerHTML = '<p class="small mut">Lendo a receita com a IA…</p>';
   try {
-    const d = await AI.readRx(prepped), day = d.data || ymd(Date.now());
+    const d = await AI.readRx(prepped, st => $('#rxMsg').innerHTML = `<p class="small mut">${waitTxt(st)}</p>`), day = d.data || ymd(Date.now());
     const meds = (d.itens || []).map(x => ({ kind: 'med', nome: x.nome, concentracao: x.concentracao || '', dose: x.dose || '', via: x.via || '', frequencia: x.frequencia || '', horarios: (x.horarios || []).filter(h => /^\d{2}:\d{2}$/.test(h)), inicio: day, fim: x.duracaoDias && !x.continuo ? ymd(tsOf(day) + (x.duracaoDias - 1) * DAY) : null, continuo: !!x.continuo || !x.duracaoDias, obs: x.obs || '', ativo: true, t: Date.now() }));
     $('#rxMsg').innerHTML = '';
     const show = () => sheet('Conferir receita', `<p class="hint">${esc(d.medico || 'Médico não identificado')}${d.crm ? ' · CRM ' + esc(d.crm) : ''}${d.data ? ' · ' + fmtD(tsOf(d.data)) : ''}. Confira cada item: a IA pode errar a leitura de letra de mão.</p><div class="list">${meds.map((m, i) => `<div><div class="grow"><b>${esc(m.nome)}</b> ${esc(m.concentracao)}<br><span class="small mut">${esc(m.dose)} · ${esc(m.frequencia)} · ${esc(m.horarios.join(', ') || 'sem horário')}${m.fim ? ' · até ' + fmtD(tsOf(m.fim)) : ' · contínuo'}</span></div><button class="link" data-rxe="${i}">Editar</button><button class="link" style="color:var(--acc)" data-rxd="${i}">Remover</button></div>`).join('') || '<div class="empty" style="display:block">Nenhum remédio identificado.</div>'}</div><div class="acts"><button class="btn" id="rxOk">Salvar receita e ${meds.length} remédio${meds.length === 1 ? '' : 's'}</button></div>`, { wide: true });
@@ -437,8 +441,8 @@ function summary() {
   const nt = since(of('nota'), 30).slice(0, 6); if (nt.length) L.push('Notas: ' + nt.map(r => `${fmtD(r.t)} ${r.cat}: ${String(r.txt).slice(0, 140)}`).join(' | '));
   return L.join('\n');
 }
-async function rAssist() { const ok = await AI.aiReady(); $('#aiGo').disabled = !ok; $('#aiInfo').innerHTML = ok ? 'Só o resumo numérico é enviado à Anthropic, sem seu nome. A análise é educativa e não substitui a consulta.' : 'Configure a chave da IA em <a href="#config">Configurações</a> para usar o Assistente. Sem ela, use "Copiar resumo" e cole numa conversa com o Claude.'; }
-$('#aiGo').onclick = async () => { const b = $('#aiGo'); b.disabled = true; $('#aiOut').textContent = 'Analisando…'; try { $('#aiOut').textContent = await AI.analyze(summary()); } catch (e) { $('#aiOut').textContent = e.message; } finally { b.disabled = false; } };
+async function rAssist() { const ok = await AI.aiReady(), st = await AI.aiStatus(); $('#aiGo').disabled = !ok; $('#aiInfo').innerHTML = ok ? `Só o resumo numérico é enviado (${(st.anthropic && st.horde ? st.prefer : st.anthropic ? 'anthropic' : 'horde') === 'horde' ? 'à AI Horde, processado por voluntários' : 'à Anthropic'}), sem seu nome. A análise é educativa e não substitui a consulta.` : 'Configure a chave da IA em <a href="#config">Configurações</a> para usar o Assistente. Sem ela, use "Copiar resumo" e cole numa conversa com o Claude.'; }
+$('#aiGo').onclick = async () => { const b = $('#aiGo'); b.disabled = true; $('#aiOut').textContent = 'Analisando…'; try { $('#aiOut').textContent = await AI.analyze(summary(), st => $('#aiOut').textContent = waitTxt(st)); } catch (e) { $('#aiOut').textContent = e.message; } finally { b.disabled = false; } };
 $('#aiCopy').onclick = async () => { try { await navigator.clipboard.writeText(summary()); toast('Resumo copiado'); } catch { toast('Não foi possível copiar'); } };
 $('#pfCopy').onclick = $('#aiCopy').onclick;
 function rReport() {
@@ -481,11 +485,14 @@ async function rConfig() {
   $('#alMin').value = String(DB.getCfg('autolock', 15)); $('#bkDays').value = String(DB.getCfg('bkDays', 7));
   $('#thm').value = DB.getCfg('theme', ''); $('#fnt').value = DB.getCfg('font', '');
   $('#aiModel').innerHTML = AI.MODELS.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); $('#aiModel').value = DB.getCfg('aiModel', AI.MODELS[0][0]);
-  $('#aiKey').placeholder = (await AI.aiReady()) ? 'Chave salva (digite para trocar)' : 'sk-ant-…';
+  const ast = await AI.aiStatus(); $('#aiKey').placeholder = ast.anthropic ? 'Chave salva (digite para trocar)' : 'sk-ant-…';
+  $('#aiNow').innerHTML = (ast.anthropic ? pill(['Anthropic ativa', 'ok']) : pill(['Anthropic desligada', 'mut'])) + ' ' + (ast.horde ? pill(['AI Horde ativa', 'ok']) : pill(['AI Horde desligada', 'mut'])) + (ast.text ? '' : ' <span class="mut">· sem IA: leitura automática só dos PDFs do laboratório</span>');
+  $('#aiPrefW').hidden = !(ast.anthropic && ast.horde); $('#aiPrefer').value = DB.getCfg('aiPrefer', 'anthropic');
+  if (!document.activeElement?.closest?.('details')) { $('#hoOn').checked = !!DB.getCfg('hordeOn', false); const hm = DB.getCfg('hordeModel', ''); if (hm && ![...$('#hoModel').options].some(o => o.value === hm)) $('#hoModel').insertAdjacentHTML('beforeend', `<option value="${esc(hm)}">${esc(hm)}</option>`); $('#hoModel').value = hm; $('#hoKey').placeholder = (await DB.getSecret('hordeKey')) ? 'Chave salva (digite para trocar)' : 'anônimo (0000000000)'; }
   const lb = DB.getCfg('lastBackup'); $('#bkInfo').textContent = lb ? 'Última cópia: ' + fmtDT(lb) : 'Nenhuma cópia feita ainda.';
   const st = await DB.storageInfo();
   $('#stInfo').innerHTML = `${st.nRecs} registros e ${st.nFiles} anexos (${bytes(st.fbytes)}). Espaço usado pelo app: ${bytes(st.usage)}${st.quota ? ' de ' + bytes(st.quota) + ' disponíveis' : ''}.<br>${st.persisted ? pill(['Protegido contra limpeza automática', 'ok']) : pill(['O navegador pode limpar os dados se faltar espaço', 'warn'])}`;
-  $('#stPersist').hidden = st.persisted || N.isNative; const ai = await N.appInfo(); $('#ver').textContent = 'versão ' + VERSION + (ai ? ` · app Android ${ai.version} (${ai.build})` : ' · web'); await rRem();
+  $('#stPersist').hidden = st.persisted || N.isNative; const ai = await N.appInfo(); $('#ver').textContent = 'versão ' + VERSION + (ai ? ` · app Android ${ai.version} (${ai.build})` : ' · web'); await rRem(); showUpd();
 }
 $('#pwF').addEventListener('submit', async e => { e.preventDefault(); const n1 = $('#pwN1').value, n2 = $('#pwN2').value, er = $('#pwErr'); er.textContent = '';
   if (n1.length < 6) return er.textContent = 'Use pelo menos 6 caracteres.'; if (n1 !== n2) return er.textContent = 'As senhas não conferem.';
@@ -501,6 +508,24 @@ $('#fnt').onchange = async e => { await DB.setCfg('font', e.target.value); apply
 $('#aiSave').onclick = async () => { const k = $('#aiKey').value.trim(), m = $('#aiMsg'); await DB.setCfg('aiModel', $('#aiModel').value); if (k) await DB.setSecret('apiKey', k);
   m.textContent = 'Testando…'; try { await AI.testKey(); m.innerHTML = pill(['IA funcionando', 'ok']); $('#aiKey').value = ''; } catch (e) { m.textContent = e.message; } render(); };
 $('#aiDel').onclick = async () => { await DB.setSecret('apiKey', null); $('#aiMsg').textContent = 'Chave removida.'; render(); };
+$('#aiPrefer').onchange = e => DB.setCfg('aiPrefer', e.target.value);
+$('#hoOn').onchange = async e => { await DB.setCfg('hordeOn', e.target.checked); render(); };
+$('#hoList').onclick = async () => { const m = $('#hoMsg'); m.textContent = 'Buscando modelos…'; try { const ms = await AI.hordeModels(), cur = DB.getCfg('hordeModel', ''); $('#hoModel').innerHTML = '<option value="">Automático (qualquer voluntário)</option>' + ms.slice(0, 40).map(x => `<option value="${esc(x.name)}">${esc(x.name.split('/').pop())} · ${x.workers} voluntário${x.workers > 1 ? 's' : ''}</option>`).join(''); $('#hoModel').value = cur; m.textContent = ms.length + ' modelos disponíveis agora.'; } catch (e) { m.textContent = e.message; } };
+$('#hoModel').onchange = e => DB.setCfg('hordeModel', e.target.value);
+$('#hoSave').onclick = async () => { const m = $('#hoMsg'), k = $('#hoKey').value.trim(); if (k) await DB.setSecret('hordeKey', k); await DB.setCfg('hordeOn', true); $('#hoOn').checked = true; $('#hoKey').value = '';
+  m.textContent = 'Testando (a fila pode levar alguns minutos)…';
+  try { if (k) { const u = await AI.hordeUser(); m.textContent = `Chave de ${u.username || 'usuário'} reconhecida. Testando geração…`; } await AI.testHorde(st => m.textContent = waitTxt(st)); m.innerHTML = pill(['AI Horde funcionando', 'ok']); } catch (e) { m.textContent = e.message; } render(); };
+/* aviso de nova versão do app Android */
+async function checkUpdate(force) {
+  if (!N.isNative) return; const last = DB.getCfg('updChecked', 0); if (!force && Date.now() - last < 12 * 3600e3 && DB.getCfg('updLatest')) return showUpd();
+  try { const r = await fetch('https://api.github.com/repos/Capi-Linux/caderneta-saude/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) return; const j = await r.json(); await DB.setCfg('updLatest', String(j.tag_name || '').replace(/^v/, '')); await DB.setCfg('updChecked', Date.now()); } catch { }
+  showUpd();
+}
+let appVer = null;
+const verNum = v => String(v || '').split('.').map(n => +n || 0).reduce((a, n) => a * 10000 + n, 0);
+async function showUpd() { if (!N.isNative) return; appVer = appVer || (await N.appInfo())?.version; const lt = DB.getCfg('updLatest'); const has = lt && appVer && verNum(lt) > verNum(appVer);
+  $('#updInfo').innerHTML = has ? `<div class="alert info">Nova versão ${esc(lt)} disponível (você tem ${esc(appVer)}). <a href="https://github.com/Capi-Linux/caderneta-saude/releases/latest/download/Caderneta-de-saude.apk">Baixar e instalar por cima</a>; seus dados são mantidos.</div>` : appVer ? `<p class="small mut">App atualizado (${esc(appVer)}). <button class="link" id="updNow">Verificar agora</button></p>` : '';
+  $('#updNow') && ($('#updNow').onclick = () => checkUpdate(true)); return has; }
 $('#stPersist').onclick = async () => { const ok = await DB.askPersist(); toast(ok ? 'Dados protegidos' : 'O navegador não permitiu agora. Instale o app e tente de novo.'); render(); };
 $('#stClean').onclick = async () => { const n = await DB.cleanOrphans(); toast(n ? n + ' anexos sem uso removidos' : 'Nada para limpar'); render(); };
 $('#wipeBtn').onclick = async () => { if (!await ask('Apagar tudo', 'Todos os registros, fotos e PDFs deste aparelho serão apagados. Isso não pode ser desfeito.', 'Apagar tudo', true)) return; await DB.wipe(); toast('Dados apagados'); location.hash = '#painel'; };
@@ -533,18 +558,25 @@ async function doSchedule() {
 DB.S.listeners.add(scheduleSoon);
 async function rRem() {
   $('#remWeb').hidden = N.isNative; $('#remNat').hidden = !N.isNative; if (!N.isNative) return;
-  const c = remCfg(), perm = await N.notifPermission(false), ex = await N.exactAlarmStatus(), info = DB.getCfg('remInfo');
-  $('#remPerm').innerHTML = (perm === 'granted' ? pill(['Notificações permitidas', 'ok']) : pill(['Notificações bloqueadas', 'bad'])) + ' ' + (ex === 'granted' ? pill(['Alarmes exatos', 'ok']) : pill(['Alarmes podem atrasar', 'warn'])) + (info?.n ? ` <span class="mut">· ${info.n} lembretes programados</span>` : '');
-  $('#remAllow').hidden = perm === 'granted'; $('#remExact').hidden = ex === 'granted';
+  const c = remCfg(), perm = await N.notifPermission(false), sys = await N.sysStatus(), ex = sys ? (sys.exactAlarms ? 'granted' : 'denied') : await N.exactAlarmStatus(), pend = await N.pendingCount();
+  const blockedCh = (sys?.channels || []).filter(x => x.blocked).map(x => x.id);
+  $('#remPerm').innerHTML = [perm === 'granted' ? pill(['Notificações permitidas', 'ok']) : pill(['Notificações bloqueadas', 'bad']), ex === 'granted' ? pill(['Alarmes exatos', 'ok']) : pill(['Alarmes podem atrasar', 'warn']), sys ? (sys.batteryUnrestricted ? pill(['Bateria sem restrições', 'ok']) : pill(['Bateria otimizada', 'warn'])) : '', blockedCh.length ? pill(['Canal bloqueado: ' + blockedCh.join(', '), 'bad']) : '', pend != null ? `<span class="mut">${pend} lembretes programados</span>` : ''].filter(Boolean).join(' ')
+    + (sys?.model ? `<br><span class="mut">${esc(sys.manufacturer)} ${esc(sys.model)} · Android ${esc(sys.release)}</span>` : '');
+  $('#remAllow').hidden = perm === 'granted'; $('#remExact').hidden = ex === 'granted'; $('#remBat').hidden = !!sys?.batteryUnrestricted;
+  $('#remDiag').textContent = [sys ? 'sistema: ' + JSON.stringify(sys) : 'sistema: indisponível', ...N.diag].join('\n');
   if (document.activeElement?.closest?.('#remNat')) return;
   $('#remMeds').checked = c.meds; $('#remPriv').checked = c.priv; $('#remPA').value = (c.paTimes || []).join(', '); $('#remPesoD').value = String(c.pesoDia ?? ''); $('#remPesoH').value = c.pesoHora; $('#remBk').checked = c.bk;
 }
 const parseTimes = t => [...new Set([...String(t).matchAll(/(\d{1,2})(?:\s*[:hH]\s*(\d{2}))?/g)].map(m => pad(Math.min(23, +m[1])) + ':' + pad(Math.min(59, +(m[2] || 0)))))].sort();
 async function saveRem() { await DB.setCfg('remMeds', $('#remMeds').checked); await DB.setCfg('remPriv', $('#remPriv').checked); await DB.setCfg('remPA', parseTimes($('#remPA').value)); await DB.setCfg('remPesoD', $('#remPesoD').value); await DB.setCfg('remPesoH', $('#remPesoH').value || '07:00'); await DB.setCfg('remBk', $('#remBk').checked); lastSig = ''; await doSchedule(); $('#remMsg').textContent = 'Lembretes atualizados.'; rRem(); }
 ['remMeds', 'remPriv', 'remPesoD', 'remPesoH', 'remBk'].forEach(id => $('#' + id).onchange = saveRem); $('#remPA').onchange = saveRem;
-$('#remAllow').onclick = async () => { const p = await N.notifPermission(true); if (p !== 'granted') $('#remMsg').textContent = 'Permissão negada. Libere em Configurações do celular → Aplicativos → Caderneta de saúde → Notificações.'; lastSig = ''; await doSchedule(); rRem(); };
+$('#remAllow').onclick = async () => { const p = await N.notifPermission(true); if (p !== 'granted') { $('#remMsg').textContent = 'O Android não liberou. Abrindo a tela de notificações do app: ative "Permitir notificações" e volte.'; await N.openNotifSettings(); } lastSig = ''; await doSchedule(); rRem(); };
+$('#remSys').onclick = () => N.openNotifSettings();
+$('#remBat').onclick = () => N.openBattery();
+$('#remDiagCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#remDiag').textContent); toast('Diagnóstico copiado'); } catch { toast('Não foi possível copiar'); } };
 $('#remExact').onclick = async () => { await N.openExactAlarmSettings(); setTimeout(rRem, 1500); };
-$('#remTest').onclick = async () => { if ((await N.notifPermission(true)) !== 'granted') return toast('Permita as notificações primeiro'); await N.testNotification(); toast('Notificação de teste em 5 segundos'); };
+$('#remTest').onclick = async () => { const m = $('#remMsg'); if ((await N.notifPermission(true)) !== 'granted') { m.textContent = 'As notificações estão bloqueadas no Android. Toque em "Abrir notificações do app" e ative.'; return rRem(); }
+  try { await N.testNotification(); m.textContent = 'Enviei uma notificação agora e outra programada para daqui a 1 minuto. Se a primeira não apareceu, a notificação está bloqueada no Android; se só a segunda não apareceu, os alarmes estão sendo segurados (veja bateria e alarmes exatos).'; } catch (e) { m.textContent = 'Falhou: ' + (e.message || e) + '. Veja o diagnóstico abaixo.'; } rRem(); };
 async function applyDose(medId, h, day, status = 'tomado') { const m = DB.getRec(medId); if (!m) return; const d = new Date(); await DB.save({ id: doseId(m, day, h), kind: 'dose', medId, nome: m.nome, dia: day, h, hReal: `${pad(d.getHours())}:${pad(d.getMinutes())}`, status, t: Date.now() }); }
 async function flushPending() { const q = DB.getCfg('pendDoses', []); if (!q.length || DB.S.locked) return; for (const x of q) await applyDose(x.medId, x.h, x.day); await DB.setCfg('pendDoses', []); toast(q.length + ' dose(s) marcada(s) pela notificação'); }
 async function onNotif(action, ex, n) {
@@ -555,7 +587,8 @@ async function onNotif(action, ex, n) {
 }
 if (N.isNative) {
   N.setupNotifications(onNotif);
-  N.setupApp({ onBack: () => { if (sheetOpen()) closeSheet(); else if (view !== 'painel') location.hash = '#painel'; else N.exitApp(); }, onResume: () => { render(); scheduleSoon(); } });
+  N.setupApp({ onBack: () => { if (sheetOpen()) closeSheet(); else if (view !== 'painel') location.hash = '#painel'; else N.exitApp(); }, onResume: () => { lastSig = ''; render(); scheduleSoon(); } });
+  setTimeout(() => checkUpdate(false), 4000);
   $('#cfgInstall').remove(); $('#getApk').remove();
 }
 

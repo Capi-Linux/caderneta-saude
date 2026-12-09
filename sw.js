@@ -1,5 +1,5 @@
 /* Service worker: guarda o aplicativo para funcionar sem internet. Nenhum dado pessoal passa por aqui. */
-const VERSION = 'caderneta-v1.1.0';
+const VERSION = 'caderneta-v1.2.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './js/app.js', './js/store.js', './js/parser.js', './js/ai.js', './js/scores.js', './js/ui.js', './js/native.js',

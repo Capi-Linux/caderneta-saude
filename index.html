@@ -301,15 +301,15 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
     <div class="card f" id="remCard"><h2>Lembretes e notificações</h2>
       <p class="hint" id="remWeb">Os lembretes com o celular bloqueado e o app fechado funcionam no aplicativo Android. No navegador, os horários aparecem quando você abre a Caderneta.</p>
       <div id="remNat" class="f" style="gap:12px">
-        <p class="small" id="remPerm"></p>
-        <div class="acts" style="margin:0"><button class="btn" id="remAllow">Permitir notificações</button><button id="remExact">Permitir alarmes exatos</button><button id="remTest">Testar notificação</button></div>
+        <div id="remPerm" class="small"></div>
+        <div class="acts" style="margin:0"><button class="btn" id="remAllow">Permitir notificações</button><button id="remSys">Abrir notificações do app</button><button id="remExact">Permitir alarmes exatos</button><button id="remBat">Bateria sem restrições</button><button id="remTest">Testar agora</button></div>
         <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remMeds">Lembrar dos remédios em cada horário (com botões "Tomei" e "Adiar")</label>
         <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remPriv">Esconder o nome do remédio na tela de bloqueio</label>
         <div><label for="remPA">Lembrar de medir a pressão (horários separados por vírgula; vazio = desligado)</label><input id="remPA" placeholder="07:00, 21:00"></div>
         <div class="row"><div><label for="remPesoD">Lembrar de pesar</label><select id="remPesoD"><option value="">Desligado</option><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div><div><label for="remPesoH">Horário</label><input id="remPesoH" type="time" value="07:00"></div></div>
         <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="remBk">Avisar quando passar do prazo da cópia de segurança</label>
-        <p class="hint">No Samsung, para os alarmes não atrasarem: Configurações do celular → Aplicativos → Caderneta de saúde → Bateria → <b>Sem restrições</b>.</p>
         <div id="remMsg" class="small" aria-live="polite"></div>
+        <details><summary style="cursor:pointer;min-height:36px">Diagnóstico das notificações</summary><pre id="remDiag" style="white-space:pre-wrap;font-size:12px;background:var(--pri2);padding:10px;border-radius:10px;max-height:260px;overflow:auto"></pre><button id="remDiagCopy">Copiar diagnóstico</button></details>
       </div></div>
     <div class="card f"><h2>Cópia de segurança e sincronização</h2>
       <p class="hint">Um arquivo .zip com todos os registros, fotos e PDFs. Para sincronizar celular e computador: exporte em um, abra no outro com "Importar". A importação mescla: nada é duplicado e fica a versão mais recente de cada registro.</p>
@@ -323,11 +323,25 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
       <p id="pwErr" class="small" style="color:var(--acc);margin:0;min-height:1.2em" role="alert"></p>
       <div class="acts" style="margin:0"><button class="btn" type="submit" id="pwGo">Definir senha</button><button type="button" id="pwDel">Remover senha</button></div></form>
       <div><label for="alMin">Bloquear automaticamente após</label><select id="alMin"><option value="5">5 minutos sem uso</option><option value="15">15 minutos</option><option value="60">1 hora</option><option value="0">Nunca</option></select></div></div>
-    <div class="card f"><h2>Leitura inteligente (IA)</h2>
-      <p class="hint">Lê fotos do aparelho de pressão e da balança, receitas, laudos e relatórios de bioimpedância, e faz a análise do Assistente. Usa sua própria chave da API da Anthropic (crie em console.anthropic.com; o uso é cobrado pela Anthropic). A chave fica só neste aparelho, criptografada se houver senha, e nunca vai para a cópia de segurança.</p>
-      <div><label for="aiKey">Chave da API</label><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
-      <div><label for="aiModel">Modelo</label><select id="aiModel"></select></div>
-      <div class="acts" style="margin:0"><button class="btn" id="aiSave">Salvar e testar</button><button id="aiDel">Remover chave</button></div><div id="aiMsg" class="small" aria-live="polite"></div></div>
+    <div class="card f"><h2>Inteligência artificial</h2>
+      <p class="hint">Opcional. Lê fotos e laudos, receitas e bioimpedância, e faz a análise do Assistente. Sem IA, tudo funciona com digitação.</p>
+      <div id="aiNow" class="small"></div>
+      <details class="f"><summary style="cursor:pointer;font-weight:650;min-height:36px">Anthropic (Claude): lê fotos e PDFs</summary>
+        <p class="hint">Use sua chave da API (console.anthropic.com; o uso é cobrado pela Anthropic). Os dados enviados não são usados para treinar modelos. A chave fica só neste aparelho, criptografada se houver senha, e nunca vai para a cópia de segurança.</p>
+        <div><label for="aiKey">Chave da API</label><input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+        <div><label for="aiModel">Modelo</label><select id="aiModel"></select></div>
+        <div class="acts" style="margin:0"><button class="btn" id="aiSave">Salvar e testar</button><button id="aiDel">Remover chave</button></div><div id="aiMsg" class="small" aria-live="polite"></div>
+      </details>
+      <details class="f"><summary style="cursor:pointer;font-weight:650;min-height:36px">AI Horde: gratuita, só texto</summary>
+        <p class="hint">Rede comunitária de voluntários (aihorde.net). Lê laudos, receitas e relatórios em PDF com texto e faz a análise do Assistente. <b>Não lê fotos.</b> Pode demorar alguns minutos na fila; com uma chave cadastrada (grátis em aihorde.net/register) a prioridade é maior.</p>
+        <div class="alert">Privacidade: o texto enviado é processado por computadores de voluntários desconhecidos. O app remove nome, CPF, endereço e telefone, mas os valores dos exames são enviados.</div>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" id="hoOn">Usar a AI Horde</label>
+        <div><label for="hoKey">Chave da AI Horde (opcional; vazio = anônimo)</label><input id="hoKey" type="password" autocomplete="off" placeholder="0000000000"></div>
+        <div><label for="hoModel">Modelo</label><select id="hoModel"><option value="">Automático (qualquer voluntário)</option></select></div>
+        <div class="acts" style="margin:0"><button class="btn" id="hoSave">Salvar e testar</button><button id="hoList">Atualizar modelos</button></div><div id="hoMsg" class="small" aria-live="polite"></div>
+      </details>
+      <div id="aiPrefW"><label for="aiPrefer">Para textos e o Assistente, usar</label><select id="aiPrefer"><option value="anthropic">Anthropic (melhor qualidade)</option><option value="horde">AI Horde (gratuita)</option></select></div>
+    </div>
     <div class="card f"><h2>Aparência</h2>
       <div class="row"><div><label for="thm">Tema</label><select id="thm"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></div>
       <div><label for="fnt">Tamanho do texto</label><select id="fnt"><option value="">Normal</option><option value="g">Grande</option></select></div></div></div>
@@ -335,7 +349,7 @@ dialog#sheet::backdrop{background:rgb(0 0 0/.45)}
       <div class="acts" style="margin:0"><button id="stPersist">Proteger contra limpeza automática</button><button id="stClean">Limpar anexos sem uso</button></div></div>
     <div class="card f"><h2>Apagar dados</h2><p class="hint">Remove todos os registros e anexos deste aparelho. Faça uma cópia antes.</p><div><button class="danger" id="wipeBtn">Apagar tudo deste aparelho</button></div></div>
     <div class="card f" id="getApk"><h2>App para Android</h2><p class="hint">Versão instalável com lembretes de remédios, pressão e pesagem que tocam mesmo com o app fechado. Os dados deste navegador passam para o app pela cópia de segurança.</p><div><a class="lbtn btn" href="https://github.com/Capi-Linux/caderneta-saude/releases/latest/download/Caderneta-de-saude.apk">Baixar o app Android</a></div></div>
-    <div class="card f"><h2>Sobre</h2><p class="small mut">Caderneta de saúde <span id="ver"></span>. Seus dados ficam apenas neste aparelho; o site só entrega o aplicativo. Classificações segundo a Diretriz Brasileira de Hipertensão 2025, a Sociedade Brasileira de Diabetes 2025 e critérios internacionais. Ferramenta de acompanhamento: não substitui consulta médica. Emergência: SAMU 192.</p></div>
+    <div class="card f"><h2>Sobre</h2><div id="updInfo"></div><p class="small mut">Caderneta de saúde <span id="ver"></span>. Seus dados ficam apenas neste aparelho; o site só entrega o aplicativo. Classificações segundo a Diretriz Brasileira de Hipertensão 2025, a Sociedade Brasileira de Diabetes 2025 e critérios internacionais. Ferramenta de acompanhamento: não substitui consulta médica. Emergência: SAMU 192.</p></div>
   </div>
 </section>
 </main>

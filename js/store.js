@@ -127,13 +127,13 @@ export async function setPassword(newPw, curPw) {
   if (sec && !(await verify(curPw))) return false;
   const files = await allFilesPlain(), recs = [...S.recs.values()];
   const salt = crypto.getRandomValues(new Uint8Array(16)), k = newPw ? await derive(newPw, salt) : null;
-  const apiKey = await getSecret('apiKey');
+  const secrets = {}; for (const n of ['apiKey', 'hordeKey']) secrets[n] = await getSecret(n);
   key = k; sec = k ? { salt: b64(salt), iter: ITER, check: await encJSON(k, CHECK) } : null;
   const rows = []; for (const r of recs) rows.push(await rowOf(r));
   await tx('recs', 'readwrite', st => st.clear()); await putMany('recs', rows);
   await tx('files', 'readwrite', st => st.clear()); for (const f of files) await writeFilePlain(f, k);
   if (sec) await put('meta', { k: 'sec', v: sec }); else await del('meta', 'sec');
-  if (apiKey) await setSecret('apiKey', apiKey);
+  for (const [n, v] of Object.entries(secrets)) if (v) await setSecret(n, v);
   notify(); return true;
 }
 export async function verify(pw) { if (!sec) return true; try { const k = await derive(pw || '', ub64(sec.salt), sec.iter); return (await decJSON(k, sec.check)) === CHECK; } catch { return false; } }
